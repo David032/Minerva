@@ -191,6 +191,82 @@ public class InterestMemoryStore {
         return new ScoredInterest(normalized, score);
     }
 
+    /**
+     * Removes the interests matching the given keywords (case-insensitive) in a single write.
+     *
+     * @param keywords keywords to remove; blank and unknown entries are ignored
+     * @return the number of interests removed
+     * @throws IOException if the memory file cannot be read or written
+     */
+    public synchronized int removeAll(java.util.Collection<String> keywords) throws IOException {
+        if (keywords == null || keywords.isEmpty()) {
+            return 0;
+        }
+        String original = Files.exists(path) ? Files.readString(path, StandardCharsets.UTF_8) : "";
+        var interests = readInterests(original);
+        int removed = 0;
+        for (String keyword : keywords) {
+            if (interests.remove(lookupKey(keyword)) != null) {
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            writeUnifiedInterests(original, interests);
+            logger.info("Memory removed source=scored-interest count={}", removed);
+        }
+        return removed;
+    }
+
+    /**
+     * Removes one interest (case-insensitive).
+     *
+     * @param keyword the keyword to remove
+     * @return {@code true} if an interest was removed
+     * @throws IOException if the memory file cannot be read or written
+     */
+    public synchronized boolean remove(String keyword) throws IOException {
+        return removeAll(List.of(keyword == null ? "" : keyword)) > 0;
+    }
+
+    /**
+     * Sets the score of every matching interest in a single write.
+     *
+     * @param keywords keywords to re-score; blank and unknown entries are ignored
+     * @param score an integer from 1 (strongly negative) to 5 (strongly positive)
+     * @return the number of interests whose score was set
+     * @throws IllegalArgumentException if the score is outside 1-5
+     * @throws IOException if the memory file cannot be read or written
+     */
+    public synchronized int updateScores(java.util.Collection<String> keywords, int score) throws IOException {
+        if (score < 1 || score > 5) {
+            throw new IllegalArgumentException("Interest scores must be from 1 to 5.");
+        }
+        if (keywords == null || keywords.isEmpty()) {
+            return 0;
+        }
+        String original = Files.exists(path) ? Files.readString(path, StandardCharsets.UTF_8) : "";
+        var interests = readInterests(original);
+        int updated = 0;
+        for (String keyword : keywords) {
+            String key = lookupKey(keyword);
+            ScoredInterest existing = interests.get(key);
+            if (existing != null) {
+                interests.put(key, new ScoredInterest(existing.keyword(), score));
+                updated++;
+            }
+        }
+        if (updated > 0) {
+            writeUnifiedInterests(original, interests);
+            logger.info("Memory updated source=scored-interest count={}", updated);
+        }
+        return updated;
+    }
+
+    private static String lookupKey(String keyword) {
+        return keyword == null ? "" : keyword.replaceAll("[\\p{Cntrl}]", " ")
+                .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+    }
+
     private void writeUnifiedInterests(
             String original,
             LinkedHashMap<String, ScoredInterest> interests
