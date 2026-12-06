@@ -76,6 +76,8 @@ public class ConversationManager {
             You are performing Minerva's scheduled idle heartbeat. Follow the local operator's
             heartbeat instructions, using available tools when they are needed. If no action is
             needed, say so briefly. Do not claim to have completed actions that you did not complete.
+            Only report an action as done when its tool result confirms it (for example a media library
+            submission with accepted=true). Never invent URLs; use only URLs returned by tools.
             """;
     static final Logger logger = LoggerFactory.getLogger(ConversationManager.class);
 
@@ -188,6 +190,9 @@ public class ConversationManager {
             activeTools[currentToolCount] =
                     BraveWebSearchTool.builder(braveApiKey).resultCount(15).build();
             activeTools[currentToolCount + 1] = new BraveImageSearchTools(braveApiKey);
+        } else {
+            logger.warn("BRAVE_API_KEY is not set; web and image search are unavailable, so heartbeat image "
+                    + "refreshes cannot run.");
         }
         skillImportService.setSkillChangeListener(ConversationManager::refreshSkills);
         refreshSkills();
