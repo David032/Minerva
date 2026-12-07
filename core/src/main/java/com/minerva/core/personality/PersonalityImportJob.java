@@ -54,6 +54,12 @@ public class PersonalityImportJob {
     @Column(name = "analysed_media_count", nullable = false)
     private int analysedMediaCount;
 
+    @Column(name = "total_file_count", nullable = false, columnDefinition = "integer default 0")
+    private int totalFileCount;
+
+    @Column(name = "processed_file_count", nullable = false, columnDefinition = "integer default 0")
+    private int processedFileCount;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -147,6 +153,16 @@ public class PersonalityImportJob {
         return analysedMediaCount;
     }
 
+    /** @return number of files to process, or 0 until processing starts */
+    public int getTotalFileCount() {
+        return totalFileCount;
+    }
+
+    /** @return number of files processed so far */
+    public int getProcessedFileCount() {
+        return processedFileCount;
+    }
+
     /** @return job creation time */
     public Instant getCreatedAt() {
         return createdAt;
@@ -172,6 +188,23 @@ public class PersonalityImportJob {
     }
 
     /**
+     * Records how many files have been processed while the job is running.
+     *
+     * @param processed files processed so far
+     * @param total files in the import
+     * @param now update time
+     * @throws IllegalStateException if the job is not running
+     */
+    public void updateProgress(int processed, int total, Instant now) {
+        if (status != PersonalityImportJobStatus.RUNNING) {
+            throw new IllegalStateException("Only a running personality import can report progress.");
+        }
+        this.totalFileCount = Math.max(total, 0);
+        this.processedFileCount = Math.clamp(processed, 0, this.totalFileCount);
+        this.updatedAt = now;
+    }
+
+    /**
      * Restores an interrupted job to the queue after an application restart.
      *
      * @param now recovery time
@@ -179,6 +212,7 @@ public class PersonalityImportJob {
     public void requeue(Instant now) {
         if (status == PersonalityImportJobStatus.RUNNING) {
             status = PersonalityImportJobStatus.QUEUED;
+            processedFileCount = 0;
             updatedAt = now;
         }
     }
@@ -215,6 +249,9 @@ public class PersonalityImportJob {
         this.analysedMediaCount = analysedMedia;
         this.failuresJson = failures;
         this.errorMessage = error;
+        if (status != PersonalityImportJobStatus.FAILED) {
+            this.processedFileCount = this.totalFileCount;
+        }
         this.updatedAt = now;
     }
 }

@@ -18,6 +18,8 @@ import java.util.UUID;
  * @param successfulFileCount number of successfully processed files
  * @param savedTagCount number of saved interest tags
  * @param analysedMediaCount number of analysed media items
+ * @param totalFileCount number of files to process, or 0 until processing starts
+ * @param processedFileCount number of files processed so far
  * @param failures per-file failures
  * @param error job-level failure, when present
  */
@@ -30,6 +32,8 @@ public record PersonalityImportJobResponse(
         int successfulFileCount,
         int savedTagCount,
         int analysedMediaCount,
+        int totalFileCount,
+        int processedFileCount,
         List<MediaPersonalityService.FileFailure> failures,
         String error
 ) {
@@ -44,6 +48,8 @@ public record PersonalityImportJobResponse(
      * @param successfulFileCount successful files
      * @param savedTagCount saved interest tags
      * @param analysedMediaCount analysed media items
+     * @param totalFileCount files to process
+     * @param processedFileCount files processed so far
      * @param failures per-file failures
      * @param error job-level failure
      */

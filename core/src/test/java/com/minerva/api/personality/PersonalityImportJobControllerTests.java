@@ -64,19 +64,21 @@ class PersonalityImportJobControllerTests {
         when(service.get(id)).thenReturn(new PersonalityImportJobResponse(
                 id, PersonalityImportKind.ZIP, PersonalityImportJobStatus.COMPLETED_WITH_ERRORS,
                 Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:01:00Z"),
-                1, 2, 3,
+                1, 2, 3, 4, 2,
                 List.of(new MediaPersonalityService.FileFailure("notes.txt", "Unsupported file.")), null));
 
         mockMvc.perform(get("/api/personality/imports/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED_WITH_ERRORS"))
                 .andExpect(jsonPath("$.successfulFileCount").value(1))
+                .andExpect(jsonPath("$.totalFileCount").value(4))
+                .andExpect(jsonPath("$.processedFileCount").value(2))
                 .andExpect(jsonPath("$.failures[0].filename").value("notes.txt"));
     }
 
     private static PersonalityImportJobResponse response(UUID id, PersonalityImportJobStatus status) {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         return new PersonalityImportJobResponse(id, PersonalityImportKind.IMAGE_BATCH, status, now, now,
-                0, 0, 0, List.of(), null);
+                0, 0, 0, 0, 0, List.of(), null);
     }
 }

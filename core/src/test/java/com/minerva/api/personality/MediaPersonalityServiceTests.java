@@ -332,8 +332,11 @@ class MediaPersonalityServiceTests {
                 new MockMultipartFile("imageFiles", "large.png", "image/png", largePng)
         );
 
-        var result = service.processImageBatch(files, "I like these.");
+        List<String> progress = new java.util.ArrayList<>();
+        var result = service.processImageBatch(files, "I like these.",
+                (processed, total) -> progress.add(processed + "/" + total));
 
+        assertEquals(List.of("0/3", "1/3", "2/3", "3/3"), progress);
         assertEquals(2, result.successfulFileCount());
         assertEquals(2, result.analyzedMediaCount());
         assertEquals(List.of(new MediaPersonalityService.FileFailure(
