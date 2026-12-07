@@ -29,6 +29,36 @@
         return element;
     }
 
+    function renderProgress(status, job) {
+        let wrap = status.nextElementSibling;
+        if (!wrap || !wrap.classList.contains("progress-wrap") || wrap.dataset.jobId !== status.dataset.jobId) {
+            wrap = document.createElement("div");
+            wrap.className = "progress-wrap";
+            wrap.dataset.jobId = status.dataset.jobId;
+            wrap.innerHTML = "<progress></progress><span></span>";
+            status.after(wrap);
+        }
+        const bar = wrap.querySelector("progress");
+        const label = wrap.querySelector("span");
+        const total = job.totalFileCount || 0;
+        const done = job.status === "COMPLETED" || job.status === "COMPLETED_WITH_ERRORS";
+        bar.setAttribute("aria-label", `Import ${job.id} progress`);
+        if (done) {
+            bar.max = 1;
+            bar.value = 1;
+            label.textContent = `${total} / ${total} files`;
+        } else if (job.status === "FAILED") {
+            wrap.remove();
+        } else if (total > 0) {
+            bar.max = total;
+            bar.value = job.processedFileCount;
+            label.textContent = `${job.processedFileCount} / ${total} files`;
+        } else {
+            bar.removeAttribute("value");
+            label.textContent = job.status === "QUEUED" ? "Queued…" : "Starting…";
+        }
+    }
+
     async function refreshJob(id, status) {
         try {
             const response = await fetch(`/api/personality/imports/${encodeURIComponent(id)}`);
@@ -48,6 +78,8 @@
             const counts = `Processed ${job.successfulFileCount} file(s), saved ${job.savedTagCount} interest(s), and analysed ${job.analysedMediaCount} media item(s).`;
             status.className = job.status === "FAILED" || failures ? "notice error" : "notice success";
             status.textContent = `Import ${id}: ${job.status}: ${counts}${job.error ? ` ${job.error}` : ""}${failures ? ` Failures: ${failures}` : ""}`;
+            status.dataset.jobId = job.id;
+            renderProgress(status, job);
             if (job.status === "QUEUED" || job.status === "RUNNING") {
                 window.setTimeout(() => refreshJob(id, status), 1500);
             }

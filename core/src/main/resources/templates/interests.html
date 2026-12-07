@@ -46,9 +46,25 @@
     <section class="card">
         <h2>Saved interests</h2>
         <p class="hint" th:if="${#lists.isEmpty(scoredInterests)}">No interests saved yet.</p>
+        <form id="bulk-form" class="bulk-bar" action="/personality/interests/bulk" method="post"
+              th:unless="${#lists.isEmpty(scoredInterests)}">
+            <label><input type="checkbox" id="select-all-interests"> Select all</label>
+            <label class="visually-hidden" for="bulk-score">Score for selected interests</label>
+            <select id="bulk-score" name="score">
+                <option value="1">1 - Strongly negative</option>
+                <option value="2">2 - Negative</option>
+                <option value="3" selected>3 - Neutral or mixed</option>
+                <option value="4">4 - Positive</option>
+                <option value="5">5 - Strongly positive</option>
+            </select>
+            <button type="submit" name="action" value="score" disabled data-bulk-action>Set score of selected</button>
+            <button type="submit" name="action" value="remove" disabled data-bulk-action data-confirm="Remove the selected interests?">Remove selected</button>
+        </form>
         <div class="interest-list" th:unless="${#lists.isEmpty(scoredInterests)}">
             <form class="interest-row" action="/personality/interests" method="post"
                   th:each="interest : ${scoredInterests}">
+                <input type="checkbox" name="keywords" form="bulk-form" th:value="${interest.keyword}"
+                       th:aria-label="${'Select ' + interest.keyword}" data-interest-checkbox>
                 <input type="hidden" name="keyword" th:value="${interest.keyword}">
                 <strong th:text="${interest.keyword}"></strong>
                 <label class="visually-hidden" th:for="${'score-' + interestStat.index}"
@@ -61,10 +77,13 @@
                     <option value="5" th:selected="${interest.score == 5}">5 - Strongly positive</option>
                 </select>
                 <button type="submit">Update score</button>
+                <button type="submit" formaction="/personality/interests/bulk" name="action" value="remove"
+                        data-confirm="Remove this interest?">Remove</button>
             </form>
         </div>
     </section>
 </main>
+<script src="/interests.js" defer></script>
 <script src="/customization.js" defer></script>
 </body>
 </html>

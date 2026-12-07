@@ -23,6 +23,7 @@ import java.util.Locale;
 
 public class FileManager {
     final Logger logger = LoggerFactory.getLogger(FileManager.class);
+    private static final String HEARTBEAT_VERSION_MARKER = "<!-- minerva-heartbeat-version:2 -->";
     private static FileManager single_instance = null;
     private final Path minervaPath;
     private final Path uploadPath;
@@ -264,6 +265,7 @@ public class FileManager {
     public void ensureDefaultHeartbeatFile() throws IOException {
         Path heartbeatPath = getHeartbeatFilePath();
         if (Files.exists(heartbeatPath)) {
+            writeUpdatedHeartbeatSuggestion(heartbeatPath);
             return;
         }
         Path personalityPath = getPersonalityPromptPath();
@@ -293,6 +295,33 @@ public class FileManager {
             } catch (java.nio.file.FileAlreadyExistsException ignored) {
                 // Another startup or heartbeat tick created the file first.
             }
+        }
+    }
+
+    /**
+     * Writes the current default next to an outdated heartbeat file, never replacing the user's file.
+     *
+     * @param heartbeatPath existing user heartbeat file
+     * @throws IOException if files cannot be read or written
+     */
+    private void writeUpdatedHeartbeatSuggestion(Path heartbeatPath) throws IOException {
+        Path suggestion = heartbeatPath.resolveSibling("heartbeat.md.new");
+        if (Files.exists(suggestion) || !Files.isRegularFile(heartbeatPath)) {
+            return;
+        }
+        try (InputStream resource = FileManager.class.getResourceAsStream("/heartbeat/default-heartbeat.md")) {
+            if (resource == null) {
+                return;
+            }
+            String latest = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+            String marker = HEARTBEAT_VERSION_MARKER;
+            if (!latest.contains(marker)
+                    || Files.readString(heartbeatPath, StandardCharsets.UTF_8).contains(marker)) {
+                return;
+            }
+            Files.writeString(suggestion, latest, StandardCharsets.UTF_8);
+            logger.warn("heartbeat.md predates the current defaults; review {} and copy across any changes.",
+                    suggestion.toAbsolutePath());
         }
     }
 
