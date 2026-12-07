@@ -87,6 +87,20 @@ class FileManagerTests {
     }
 
     @Test
+    void suggestsUpdatedHeartbeatBesideOutdatedFileWithoutReplacingIt() throws IOException {
+        Path root = tempDirectory.resolve("MinervaOS");
+        var manager = new FileManager(root);
+        Files.writeString(root.resolve("heartbeat.md"), "Old instructions", StandardCharsets.UTF_8);
+
+        manager.ensureDefaultHeartbeatFile();
+
+        assertEquals("Old instructions", Files.readString(root.resolve("heartbeat.md"), StandardCharsets.UTF_8));
+        String suggestion = Files.readString(root.resolve("heartbeat.md.new"), StandardCharsets.UTF_8);
+        assertTrue(suggestion.contains("considerMediaUrl"));
+        assertTrue(suggestion.contains("customize"));
+    }
+
+    @Test
     void migratesExistingDataFromThePreviousHomeVolumeLayout() throws IOException {
         Path root = tempDirectory.resolve("MinervaOS");
         Path legacySkill = root.resolve("app/MinervaOS/skills/example/SKILL.md");

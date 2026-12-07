@@ -138,10 +138,28 @@ button.secondary {
 }
 
 .interest-row {
-    grid-template-columns: minmax(0, 1fr) minmax(170px, 220px) auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(170px, 220px) auto auto;
     align-items: center;
     padding-top: 12px;
     border-top: 1px solid #e6e7e2;
+}
+
+.bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.progress-wrap {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.progress-wrap progress {
+    width: 100%;
 }
 
 .about-list {

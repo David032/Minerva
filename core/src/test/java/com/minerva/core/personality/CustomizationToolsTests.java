@@ -30,6 +30,21 @@ class CustomizationToolsTests {
     }
 
     @Test
+    void keepsCurrentValuesForOmittedSettings() throws IOException {
+        var store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
+        var tools = new CustomizationTools(store);
+        tools.customize("rose", "compact", "mono", "playful");
+
+        tools.customize("gothic", null, "", null);
+
+        var saved = store.load();
+        assertEquals("gothic", saved.palette());
+        assertEquals("compact", saved.layout());
+        assertEquals("mono", saved.typography());
+        assertEquals("playful", saved.speakingStyle());
+    }
+
+    @Test
     void rejectsUnsupportedAssistantSettings() {
         var tools = new CustomizationTools(new CustomizationStore(temporaryDirectory.resolve("customization.json")));
 

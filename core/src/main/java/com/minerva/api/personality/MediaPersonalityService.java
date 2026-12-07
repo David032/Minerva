@@ -101,6 +101,21 @@ public class MediaPersonalityService {
      */
     public BatchSubmissionResult processHtmlBatch(List<MultipartFile> files, String guidance)
             throws IOException {
+        return processHtmlBatch(files, guidance, ProgressListener.NONE);
+    }
+
+    /**
+     * Processes uploaded HTML files independently, reporting progress after each file.
+     *
+     * @param files HTML files selected for batch processing
+     * @param guidance optional explicit preference guidance applied to each file
+     * @param progress notified after each file with the processed and total file counts
+     * @return aggregate counts, per-file failures, and the latest personality prompt
+     * @throws IllegalArgumentException if no non-empty files were selected
+     * @throws IOException if the latest prompt cannot be loaded after processing
+     */
+    public BatchSubmissionResult processHtmlBatch(
+            List<MultipartFile> files, String guidance, ProgressListener progress) throws IOException {
         validateBatchFileCount(files);
         if (files == null || files.stream().noneMatch(file -> file != null && !file.isEmpty())) {
             throw new IllegalArgumentException("Choose at least one HTML file.");
@@ -110,6 +125,9 @@ public class MediaPersonalityService {
         int savedTagCount = 0;
         int analyzedMediaCount = 0;
         List<FileFailure> failures = new java.util.ArrayList<>();
+        int total = (int) files.stream().filter(file -> file != null && !file.isEmpty()).count();
+        progress.onProgress(0, total);
+        int processed = 0;
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) {
                 continue;
@@ -126,6 +144,7 @@ public class MediaPersonalityService {
             } catch (IllegalArgumentException | IOException e) {
                 failures.add(new FileFailure(filename, e.getMessage() == null ? "Processing failed." : e.getMessage()));
             }
+            progress.onProgress(++processed, total);
         }
         return finishBatch(successfulFileCount, savedTagCount, analyzedMediaCount, failures);
     }
@@ -141,6 +160,21 @@ public class MediaPersonalityService {
      */
     public BatchSubmissionResult processImageBatch(List<MultipartFile> files, String comment)
             throws IOException {
+        return processImageBatch(files, comment, ProgressListener.NONE);
+    }
+
+    /**
+     * Processes uploaded images independently, reporting progress after each image.
+     *
+     * @param files images selected for batch processing
+     * @param comment optional image-analysis comment applied to each image
+     * @param progress notified after each image with the processed and total file counts
+     * @return aggregate counts, per-file failures, and the latest personality prompt
+     * @throws IllegalArgumentException if no non-empty images were selected
+     * @throws IOException if the latest prompt cannot be loaded after processing
+     */
+    public BatchSubmissionResult processImageBatch(
+            List<MultipartFile> files, String comment, ProgressListener progress) throws IOException {
         validateBatchFileCount(files);
         if (files == null || files.stream().noneMatch(file -> file != null && !file.isEmpty())) {
             throw new IllegalArgumentException("Choose at least one image.");
@@ -150,6 +184,9 @@ public class MediaPersonalityService {
         int savedTagCount = 0;
         int analyzedMediaCount = 0;
         List<FileFailure> failures = new java.util.ArrayList<>();
+        int total = (int) files.stream().filter(file -> file != null && !file.isEmpty()).count();
+        progress.onProgress(0, total);
+        int processed = 0;
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) {
                 continue;
@@ -163,6 +200,7 @@ public class MediaPersonalityService {
             } catch (IllegalArgumentException | IOException e) {
                 failures.add(new FileFailure(filename, e.getMessage() == null ? "Processing failed." : e.getMessage()));
             }
+            progress.onProgress(++processed, total);
         }
         return finishBatch(successfulFileCount, savedTagCount, analyzedMediaCount, failures);
     }
@@ -177,12 +215,30 @@ public class MediaPersonalityService {
      * @throws IllegalArgumentException if the archive is invalid or exceeds its limits
      */
     public BatchSubmissionResult processZip(MultipartFile archive, String guidance) throws IOException {
+        return processZip(archive, guidance, ProgressListener.NONE);
+    }
+
+    /**
+     * Processes the HTML pages and images in a validated ZIP, reporting progress after each entry.
+     *
+     * @param archive uploaded ZIP containing HTML pages and images
+     * @param guidance explicit preference guidance applied to every file
+     * @param progress notified after each entry with the processed and total file counts
+     * @return aggregate counts, per-file failures, and the latest personality prompt
+     * @throws IOException if the archive or saved prompt cannot be read
+     * @throws IllegalArgumentException if the archive is invalid or exceeds its limits
+     */
+    public BatchSubmissionResult processZip(MultipartFile archive, String guidance, ProgressListener progress)
+            throws IOException {
         try (var zip = PersonalityZipArchive.open(archive)) {
-            return processZipFiles(zip.files(), guidance);
+            return processZipFiles(zip.files(), guidance, progress);
         }
     }
 
-    private BatchSubmissionResult processZipFiles(List<MultipartFile> files, String guidance) throws IOException {
+    private BatchSubmissionResult processZipFiles(
+            List<MultipartFile> files, String guidance, ProgressListener progress) throws IOException {
+        progress.onProgress(0, files.size());
+        int processed = 0;
         int successfulFileCount = 0;
         int savedTagCount = 0;
         int analyzedMediaCount = 0;
@@ -204,6 +260,7 @@ public class MediaPersonalityService {
             } catch (IllegalArgumentException | IOException e) {
                 failures.add(new FileFailure(filename, e.getMessage() == null ? "Processing failed." : e.getMessage()));
             }
+            progress.onProgress(++processed, files.size());
         }
         return finishBatch(successfulFileCount, savedTagCount, analyzedMediaCount, failures);
     }
@@ -507,6 +564,31 @@ public class MediaPersonalityService {
         return memoryStore.saveScoredInterest(keyword, score);
     }
 
+    /**
+     * Removes saved interests in a single write.
+     *
+     * @param keywords keywords to remove (case-insensitive)
+     * @return the number of interests removed
+     * @throws IOException if the interests cannot be persisted
+     */
+    public synchronized int removeInterests(java.util.Collection<String> keywords) throws IOException {
+        return memoryStore.removeAll(keywords);
+    }
+
+    /**
+     * Sets the score of several saved interests in a single write.
+     *
+     * @param keywords keywords to re-score (case-insensitive)
+     * @param score an integer from 1 (strongly negative) to 5 (strongly positive)
+     * @return the number of interests updated
+     * @throws IllegalArgumentException if the score is invalid
+     * @throws IOException if the interests cannot be persisted
+     */
+    public synchronized int updateInterestScores(java.util.Collection<String> keywords, int score)
+            throws IOException {
+        return memoryStore.updateScores(keywords, score);
+    }
+
     private static boolean isHtmlFilename(String filename) {
         if (filename == null) {
             return false;
@@ -526,6 +608,21 @@ public class MediaPersonalityService {
             return "Unnamed HTML file";
         }
         return filename.replaceAll("[\\p{Cntrl}]", "").trim();
+    }
+
+    /** Receives batch progress after each file has been processed. */
+    @FunctionalInterface
+    public interface ProgressListener {
+        /** Listener that ignores progress. */
+        ProgressListener NONE = (processed, total) -> { };
+
+        /**
+         * Reports batch progress.
+         *
+         * @param processed number of files processed so far
+         * @param total number of files in the batch
+         */
+        void onProgress(int processed, int total);
     }
 
     /**

@@ -226,6 +226,50 @@ public class PersonalityController {
         return "interests";
     }
 
+    /**
+     * Removes or re-scores several saved interests at once.
+     *
+     * @param keywords the selected interest keywords
+     * @param action {@code remove} or {@code score}
+     * @param score the new score, required when the action is {@code score}
+     * @param model view model for feedback and the current interest list
+     * @return the scored-interest template with the operation result
+     * @throws IOException if saved interests cannot be reloaded after the update
+     */
+    @PostMapping("/personality/interests/bulk")
+    public String bulkInterests(
+            @RequestParam(required = false) List<String> keywords,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String score,
+            Model model
+    ) throws IOException {
+        try {
+            if (keywords == null || keywords.stream().allMatch(k -> k == null || k.isBlank())) {
+                throw new IllegalArgumentException("Select at least one interest.");
+            }
+            if ("remove".equals(action)) {
+                int removed = service.removeInterests(keywords);
+                model.addAttribute("success", "Removed " + removed + " interest" + (removed == 1 ? "" : "s") + ".");
+            } else if ("score".equals(action)) {
+                int parsedScore;
+                try {
+                    parsedScore = Integer.parseInt(score);
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Interest scores must be whole numbers from 1 to 5.", e);
+                }
+                int updated = service.updateInterestScores(keywords, parsedScore);
+                model.addAttribute("success", "Set " + updated + " interest" + (updated == 1 ? "" : "s")
+                        + " to a score of " + parsedScore + "/5.");
+            } else {
+                throw new IllegalArgumentException("Choose a valid bulk action.");
+            }
+        } catch (IllegalArgumentException | IOException e) {
+            model.addAttribute("error", e.getMessage());
+        }
+        model.addAttribute("scoredInterests", service.loadScoredInterests());
+        return "interests";
+    }
+
     private static String formatBatchFailures(List<MediaPersonalityService.FileFailure> failures) {
         return "Some files could not be processed: " + failures.stream()
                 .map(failure -> failure.filename() + ": " + failure.message())
