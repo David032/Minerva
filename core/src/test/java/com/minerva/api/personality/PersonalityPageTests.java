@@ -288,4 +288,27 @@ class PersonalityPageTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "Interest scores must be whole numbers from 1 to 5.")));
     }
+
+    @Test
+    void bulkInterestActionsRemoveRescoreAndValidateSelection() throws Exception {
+        when(service.loadScoredInterests()).thenReturn(List.of(
+                new InterestMemoryStore.ScoredInterest("Botanical art", 4)));
+        when(service.removeInterests(List.of("Botanical art"))).thenReturn(1);
+        when(service.updateInterestScores(List.of("Botanical art"), 2)).thenReturn(1);
+
+        mockMvc.perform(get("/personality/interests"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Remove selected")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-interest-checkbox")));
+        mockMvc.perform(multipart("/personality/interests/bulk")
+                        .param("keywords", "Botanical art").param("action", "remove"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Removed 1 interest.")));
+        mockMvc.perform(multipart("/personality/interests/bulk")
+                        .param("keywords", "Botanical art").param("action", "score").param("score", "2"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("to a score of 2/5.")));
+        mockMvc.perform(multipart("/personality/interests/bulk").param("action", "remove"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Select at least one interest.")));
+        mockMvc.perform(multipart("/personality/interests/bulk")
+                        .param("keywords", "Botanical art").param("action", "explode"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Choose a valid bulk action.")));
+    }
 }

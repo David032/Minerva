@@ -69,4 +69,21 @@ class PersonalityImportJobRepositoryIntegrationTests {
         assertEquals(6, persisted.getAnalysedMediaCount());
         assertEquals("[{\"filename\":\"bad.png\",\"message\":\"Unsupported image.\"}]", persisted.getFailuresJson());
     }
+
+    @Test
+    @Transactional
+    void persistsProgressAndRestartsItWhenRequeued() {
+        UUID id = UUID.randomUUID();
+        var job = new PersonalityImportJob(id, PersonalityImportKind.ZIP, "", id.toString(), "[]", Instant.now());
+        job.start(Instant.now());
+        job.updateProgress(3, 10, Instant.now());
+        repository.saveAndFlush(job);
+        entityManager.clear();
+
+        var reloaded = repository.findById(id).orElseThrow();
+        assertEquals(3, reloaded.getProcessedFileCount());
+        assertEquals(10, reloaded.getTotalFileCount());
+        reloaded.requeue(Instant.now());
+        assertEquals(0, reloaded.getProcessedFileCount());
+    }
 }

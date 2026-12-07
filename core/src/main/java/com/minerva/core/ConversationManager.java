@@ -53,6 +53,7 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.charset.Charset;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -68,11 +69,15 @@ public class ConversationManager {
     private static RestClient voiceClient;
     private static AiActivityGate activityGate;
     private static JournivService journivService;
-    private static final String HEARTBEAT_SESSION_ID = "minerva-heartbeat";
+    private static final String HEARTBEAT_SESSION_PREFIX = "minerva-heartbeat-";
+    private static volatile int heartbeatToolCount;
+    private static volatile int heartbeatToolSchemaChars;
     private static final String HEARTBEAT_SYSTEM_PROMPT = """
             You are performing Minerva's scheduled idle heartbeat. Follow the local operator's
             heartbeat instructions, using available tools when they are needed. If no action is
             needed, say so briefly. Do not claim to have completed actions that you did not complete.
+            Only report an action as done when its tool result confirms it (for example a media library
+            submission with accepted=true). Never invent URLs; use only URLs returned by tools.
             """;
     static final Logger logger = LoggerFactory.getLogger(ConversationManager.class);
 
@@ -135,9 +140,6 @@ public class ConversationManager {
         MessageChatMemoryAdvisor shortTermMemoryAdvisor = MessageChatMemoryAdvisor
                 .builder(MessageWindowChatMemory.builder().maxMessages(20).build())
                 .build();
-        MessageChatMemoryAdvisor heartbeatShortTermMemoryAdvisor = MessageChatMemoryAdvisor
-                .builder(MessageWindowChatMemory.builder().maxMessages(20).build())
-                .build();
 
         AutoMemoryTools memoryTools = AutoMemoryTools.builder()
                 .memoriesDir(pathToMemories)
@@ -151,10 +153,9 @@ public class ConversationManager {
                 shortTermMemoryAdvisor,
                 new com.minerva.advisors.LoggerAdvisor()
         };
+        // The heartbeat is stateless: it must not replay or persist conversation history.
         heartbeatAdvisors = new Advisor[] {
-                sessionMemoryAdvisor,
                 longTermMemoryAdvisor,
-                heartbeatShortTermMemoryAdvisor,
                 new com.minerva.advisors.LoggerAdvisor()
         };
         activeAdvisors = withToolSearch(activeAdvisors, toolSearchEnabled);
@@ -189,6 +190,9 @@ public class ConversationManager {
             activeTools[currentToolCount] =
                     BraveWebSearchTool.builder(braveApiKey).resultCount(15).build();
             activeTools[currentToolCount + 1] = new BraveImageSearchTools(braveApiKey);
+        } else {
+            logger.warn("BRAVE_API_KEY is not set; web and image search are unavailable, so heartbeat image "
+                    + "refreshes cannot run.");
         }
         skillImportService.setSkillChangeListener(ConversationManager::refreshSkills);
         refreshSkills();
@@ -236,8 +240,30 @@ public class ConversationManager {
         heartbeatChatClient = buildChatClient(heartbeatAdvisors, tools, pathToMemories);
     }
 
+    /**
+     * Summarises the approximate size of a heartbeat request for diagnosing slow local models.
+     *
+     * @param system system prompt text
+     * @param user user prompt text
+     * @param toolCount number of registered tools
+     * @param toolSchemaChars total characters of tool names, descriptions and input schemas
+     * @return a one-line breakdown; history is always zero because the heartbeat is stateless
+     */
+    static String requestSizeSummary(String system, String user, int toolCount, int toolSchemaChars) {
+        return "systemChars=" + system.length() + " userChars=" + user.length() + " historyMessages=0 tools="
+                + toolCount + " toolSchemaChars=" + toolSchemaChars + " approxTokens="
+                + (system.length() + user.length() + toolSchemaChars) / 4;
+    }
+
     private static ChatClient buildChatClient(Advisor[] advisors, Object[] tools, String pathToMemories) {
         ToolCallback[] callbacks = loggingCallbacks(tools);
+        if (advisors == heartbeatAdvisors) {
+            heartbeatToolCount = callbacks.length;
+            heartbeatToolSchemaChars = Arrays.stream(callbacks).mapToInt(callback -> {
+                var definition = callback.getToolDefinition();
+                return definition.name().length() + definition.description().length() + definition.inputSchema().length();
+            }).sum();
+        }
         return baseChatClientBuilder.clone()
                 .defaultAdvisors(advisors)
                 .defaultSystem(p -> p.text(activeSystemPrompt)
@@ -265,6 +291,7 @@ public class ConversationManager {
                     }
                     return Arrays.stream(ToolCallbacks.from(tool));
                 })
+                .sorted(Comparator.comparing((ToolCallback callback) -> callback.getToolDefinition().name()))
                 .map(ActivityLoggingToolCallback::new)
                 .toArray(ToolCallback[]::new);
     }
@@ -322,11 +349,16 @@ public class ConversationManager {
      * @return assistant response
      */
     public static String sendHeartbeat(String instructions, HeartbeatRun run) {
+        String system = currentPrompt() + "\n\n" + HEARTBEAT_SYSTEM_PROMPT;
+        String user = "Follow these recurring heartbeat instructions from the local operator:\n\n" + instructions;
+        logger.info("Heartbeat run={} request size: {}", run.id(),
+                requestSizeSummary(system, user, heartbeatToolCount, heartbeatToolSchemaChars));
         return heartbeatChatClient
                 .prompt()
-                .system(system -> system.text(currentPrompt() + "\n\n" + HEARTBEAT_SYSTEM_PROMPT))
-                .user("Follow these recurring heartbeat instructions from the local operator:\n\n" + instructions)
-                .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, HEARTBEAT_SESSION_ID))
+                .system(s -> s.text(system))
+                .user(user)
+                // Tool search keys its per-session state on this id, so each run gets a fresh one.
+                .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, HEARTBEAT_SESSION_PREFIX + run.id()))
                 .toolContext(Map.of(HeartbeatRun.CONTEXT_KEY, run))
                 .call()
                 .content();

@@ -188,16 +188,23 @@ public class PersonalityImportJobService {
         }
         job.start(Instant.now());
         job = repository.save(job);
+        PersonalityImportJob[] current = {job};
+        MediaPersonalityService.ProgressListener progress = (processed, total) -> {
+            current[0].updateProgress(processed, total, Instant.now());
+            current[0] = repository.save(current[0]);
+        };
         MediaPersonalityService.BatchSubmissionResult result;
         try {
             List<MultipartFile> files = stagedFiles(job);
             result = switch (job.getKind()) {
-                case HTML_BATCH -> personalityService.processHtmlBatch(files, job.getGuidance());
-                case IMAGE_BATCH -> personalityService.processImageBatch(files, job.getGuidance());
-                case ZIP -> personalityService.processZip(files.getFirst(), job.getGuidance());
+                case HTML_BATCH -> personalityService.processHtmlBatch(files, job.getGuidance(), progress);
+                case IMAGE_BATCH -> personalityService.processImageBatch(files, job.getGuidance(), progress);
+                case ZIP -> personalityService.processZip(files.getFirst(), job.getGuidance(), progress);
             };
+            job = current[0];
         } catch (IOException | RuntimeException e) {
             logger.error("Personality import {} failed.", id, e);
+            job = current[0];
             job.complete(PersonalityImportJobStatus.FAILED, 0, 0, 0, "[]",
                     safeErrorMessage(e), Instant.now());
             repository.save(job);
@@ -249,7 +256,8 @@ public class PersonalityImportJobService {
     private PersonalityImportJobResponse response(PersonalityImportJob job, List<MediaPersonalityService.FileFailure> failures) {
         return new PersonalityImportJobResponse(job.getId(), job.getKind(), job.getStatus(), job.getCreatedAt(),
                 job.getUpdatedAt(), job.getSuccessfulFileCount(), job.getSavedTagCount(),
-                job.getAnalysedMediaCount(), failures, job.getErrorMessage());
+                job.getAnalysedMediaCount(), job.getTotalFileCount(), job.getProcessedFileCount(),
+                failures, job.getErrorMessage());
     }
 
     private static List<MediaPersonalityService.FileFailure> failures(PersonalityImportJob job) {

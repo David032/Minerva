@@ -183,4 +183,46 @@ class PersonalityDataStoreTests {
     private static int count(String content, String needle) {
         return (content.length() - content.replace(needle, "").length()) / needle.length();
     }
+
+    @Test
+    void removesInterestsCaseInsensitivelyIncludingLegacyTagsInOneWrite() throws Exception {
+        Path memories = tempDirectory.resolve("memories.md");
+        Files.writeString(memories, """
+                <!-- minerva-media-interests:start -->
+                ## Interests from uploaded media
+                - Legacy tag
+                <!-- minerva-media-interests:end -->
+                """);
+        var store = new InterestMemoryStore(memories);
+        store.saveScoredInterest("Watercolor", 5);
+        store.saveScoredInterest("Botanical art", 2);
+
+        int removed = store.removeAll(List.of("WATERCOLOR", "legacy tag", "unknown", " "));
+
+        assertEquals(2, removed);
+        assertEquals(List.of(new InterestMemoryStore.ScoredInterest("Botanical art", 2)),
+                store.loadScoredInterests());
+        assertFalse(store.remove("unknown"));
+        assertTrue(store.remove("botanical art"));
+        assertTrue(store.loadScoredInterests().isEmpty());
+    }
+
+    @Test
+    void updatesScoresOfSelectedInterestsOnly() throws Exception {
+        var store = new InterestMemoryStore(tempDirectory.resolve("memories.md"));
+        store.saveScoredInterest("Watercolor", 5);
+        store.saveScoredInterest("Botanical art", 2);
+        store.saveScoredInterest("Chess", 3);
+
+        int updated = store.updateScores(List.of("watercolor", "CHESS", "missing"), 1);
+
+        assertEquals(2, updated);
+        assertEquals(List.of(
+                        new InterestMemoryStore.ScoredInterest("Watercolor", 1),
+                        new InterestMemoryStore.ScoredInterest("Botanical art", 2),
+                        new InterestMemoryStore.ScoredInterest("Chess", 1)),
+                store.loadScoredInterests());
+        assertThrows(IllegalArgumentException.class, () -> store.updateScores(List.of("Chess"), 6));
+        assertEquals(0, store.updateScores(List.of(), 3));
+    }
 }

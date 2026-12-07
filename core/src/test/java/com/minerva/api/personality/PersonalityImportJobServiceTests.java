@@ -157,10 +157,14 @@ class PersonalityImportJobServiceTests {
         });
         when(repository.findById(any())).thenAnswer(invocation ->
                 java.util.Optional.ofNullable(jobs.get(invocation.getArgument(0))));
-        when(personalityService.processImageBatch(anyList(), anyString())).thenReturn(
-                new MediaPersonalityService.BatchSubmissionResult(1, 2, 3,
-                        List.of(new MediaPersonalityService.FileFailure("broken.png", "Invalid image.")),
-                        "I enjoy botanical art."));
+        when(personalityService.processImageBatch(anyList(), anyString(), any())).thenAnswer(invocation -> {
+            MediaPersonalityService.ProgressListener progress = invocation.getArgument(2);
+            progress.onProgress(0, 2);
+            progress.onProgress(1, 2);
+            return new MediaPersonalityService.BatchSubmissionResult(1, 2, 3,
+                    List.of(new MediaPersonalityService.FileFailure("broken.png", "Invalid image.")),
+                    "I enjoy botanical art.");
+        });
         List<Runnable> tasks = new java.util.ArrayList<>();
         TaskExecutor executor = tasks::add;
         var service = new PersonalityImportJobService(repository, personalityService, fileManager, executor);
@@ -175,6 +179,43 @@ class PersonalityImportJobServiceTests {
         assertEquals(1, completed.successfulFileCount());
         assertEquals("broken.png", completed.failures().getFirst().filename());
         assertFalse(Files.exists(stagedDirectory));
-        verify(personalityService).processImageBatch(anyList(), anyString());
+        verify(personalityService).processImageBatch(anyList(), anyString(), any());
+        assertEquals(2, completed.totalFileCount());
+        assertEquals(2, completed.processedFileCount());
+    }
+
+    @Test
+    void persistsProgressWhileTheImportIsRunning() throws Exception {
+        Path uploads = temporaryDirectory.resolve("uploads");
+        var repository = mock(PersonalityImportJobRepository.class);
+        var personalityService = mock(MediaPersonalityService.class);
+        var fileManager = mock(FileManager.class);
+        when(fileManager.getDirectoryPath(Directory.UPLOADS)).thenReturn(uploads.toString());
+        Map<UUID, PersonalityImportJob> jobs = new java.util.HashMap<>();
+        when(repository.save(any(PersonalityImportJob.class))).thenAnswer(invocation -> {
+            PersonalityImportJob job = invocation.getArgument(0);
+            jobs.put(job.getId(), job);
+            return job;
+        });
+        when(repository.findById(any())).thenAnswer(invocation ->
+                java.util.Optional.ofNullable(jobs.get(invocation.getArgument(0))));
+        List<Integer> observed = new java.util.ArrayList<>();
+        var holder = new UUID[1];
+        when(personalityService.processImageBatch(anyList(), anyString(), any())).thenAnswer(invocation -> {
+            MediaPersonalityService.ProgressListener progress = invocation.getArgument(2);
+            progress.onProgress(1, 4);
+            observed.add(jobs.get(holder[0]).getProcessedFileCount());
+            return new MediaPersonalityService.BatchSubmissionResult(4, 0, 0, List.of(), "");
+        });
+        List<Runnable> tasks = new java.util.ArrayList<>();
+        var service = new PersonalityImportJobService(repository, personalityService, fileManager, tasks::add);
+        var submitted = service.submit(PersonalityImportKind.IMAGE_BATCH,
+                List.of(new MockMultipartFile("imageFiles", "a.png", "image/png", new byte[] {1})), "");
+        holder[0] = submitted.id();
+
+        tasks.getFirst().run();
+
+        assertEquals(List.of(1), observed);
+        assertEquals(4, service.get(submitted.id()).totalFileCount());
     }
 }
