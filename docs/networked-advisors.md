@@ -21,8 +21,8 @@ An on-device advisor is a HAT or similar hardware that allows for the end user t
 
 | Hardware        | Endpoint | Mandatory | Used For            | Notes                              |
 |-----------------|----------|-----------|---------------------|------------------------------------|
-| Screen          | /display | ✅        | Displaying graphics |                                    |
-| Programable LED | /Led     | ✅        | Indicating activity | Covers both Neopixels and Dotstars |
+| Screen          | /DISPLAY | ✅        | Displaying graphics |                                    |
+| Programable LED | /LEDS    | ✅        | Indicating activity | Covers both Neopixels and Dotstars |
 | Audio Output    | /Audio   |           | Playing sounds      |                                    |
 
 

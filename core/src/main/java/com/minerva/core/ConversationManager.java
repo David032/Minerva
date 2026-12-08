@@ -1,5 +1,7 @@
 package com.minerva.core;
 
+import com.minerva.advisors.HmiAdvisor;
+import com.minerva.advisors.LoggerAdvisor;
 import com.minerva.api.personality.InterestMemoryStore;
 import com.minerva.api.library.MediaLibraryTools;
 import com.minerva.discord.DiscordListener;
@@ -151,12 +153,14 @@ public class ConversationManager {
                 sessionMemoryAdvisor,
                 longTermMemoryAdvisor,
                 shortTermMemoryAdvisor,
-                new com.minerva.advisors.LoggerAdvisor()
+                new LoggerAdvisor(),
+                new HmiAdvisor()
         };
         // The heartbeat is stateless: it must not replay or persist conversation history.
         heartbeatAdvisors = new Advisor[] {
                 longTermMemoryAdvisor,
-                new com.minerva.advisors.LoggerAdvisor()
+                new LoggerAdvisor(),
+                new HmiAdvisor()
         };
         activeAdvisors = withToolSearch(activeAdvisors, toolSearchEnabled);
         heartbeatAdvisors = withToolSearch(heartbeatAdvisors, toolSearchEnabled);
