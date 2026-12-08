@@ -37,6 +37,7 @@ services:
       MINERVA_TOOL_SEARCH_ENABLED: True
       SPRING_HTTP_CLIENTS_READ_TIMEOUT: 30m
       HMI_BASE_URL: http://hmi:8010
+      NEOPIXEL_BASE_URL: http://networked-neopixel:8020
     volumes:
       - core-tmp:/tmp
       - core-data:/MinervaOS
@@ -121,6 +122,22 @@ services:
       - minerva-network
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/ping')" ]
+      interval: 60s
+      timeout: 5s
+      retries: 10
+      start_period: 300s
+
+  networked-neopixel:
+    build:
+      context: ./stubs/local-network-advisors/networked-neopixel-advisor
+    image: minerva-networked-neopixel:local
+    restart: unless-stopped
+    ports:
+      - "8020:8020"
+    networks:
+      - minerva-network
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8020/ping')" ]
       interval: 60s
       timeout: 5s
       retries: 10
