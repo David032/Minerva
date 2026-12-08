@@ -36,6 +36,8 @@ services:
       DISCORD_TOKEN: ${DISCORD_TOKEN:-}
       MINERVA_TOOL_SEARCH_ENABLED: True
       SPRING_HTTP_CLIENTS_READ_TIMEOUT: 30m
+      HMI_BASE_URL: http://hmi:8010
+      NEOPIXEL_BASE_URL: http://networked-neopixel:8020
     volumes:
       - core-tmp:/tmp
       - core-data:/MinervaOS
@@ -47,6 +49,8 @@ services:
       db:
         condition: service_healthy
       voice:
+        condition: service_healthy
+      hmi:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q 'UP'"]
@@ -104,6 +108,38 @@ services:
       - minerva-network
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ping')"]
+      interval: 60s
+      timeout: 5s
+      retries: 10
+      start_period: 300s
+
+  hmi:
+    build:
+      context: ./stubs/on-device-advisor
+    image: minerva-hmi:local
+    restart: unless-stopped
+    ports:
+      - "8010:8010"
+    networks:
+      - minerva-network
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/ping')" ]
+      interval: 60s
+      timeout: 5s
+      retries: 10
+      start_period: 300s
+
+  networked-neopixel:
+    build:
+      context: ./stubs/local-network-advisors/networked-neopixel-advisor
+    image: minerva-networked-neopixel:local
+    restart: unless-stopped
+    ports:
+      - "8020:8020"
+    networks:
+      - minerva-network
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8020/ping')" ]
       interval: 60s
       timeout: 5s
       retries: 10
