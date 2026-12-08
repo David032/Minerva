@@ -50,6 +50,8 @@ services:
         condition: service_healthy
       voice:
         condition: service_healthy
+      hmi:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q 'UP'"]
       interval: 30s

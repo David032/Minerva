@@ -23,7 +23,11 @@ public class HmiAdvisor implements BaseAdvisor {
 
 
     public HmiAdvisor(){
-        hmiClient = RestClient.builder().baseUrl(System.getenv("HMI_BASE_URL")).build();
+        this(RestClient.builder().baseUrl(System.getenv("HMI_BASE_URL")).build());
+    }
+
+    HmiAdvisor(RestClient hmiClient) {
+        this.hmiClient = hmiClient;
         try {
             var response = hmiClient.get().uri("/ping").retrieve().toEntity(String.class);
             if (response.getStatusCode().is2xxSuccessful()) {

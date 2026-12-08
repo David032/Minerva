@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 
 app = FastAPI(title="On-Device Advisor API", description="API for controlling display and LEDs on the device", version="1.0.0")
 
@@ -9,9 +9,9 @@ def healthcheck():
 
 
 @app.post("/DISPLAY")
-def display_message(message: str):
+def display_message(message: str = Body(media_type="text/plain")):
     return {"Displayed": message}
 
 @app.post("/LEDS")
-def control_leds(message: str):
+def control_leds(message: str = Body(media_type="text/plain")):
     return {"LEDs": message}

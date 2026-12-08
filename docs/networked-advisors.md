@@ -25,6 +25,8 @@ An on-device advisor is a HAT or similar hardware that allows for the end user t
 | Programable LED | /LEDS    | ✅        | Indicating activity | Covers both Neopixels and Dotstars |
 | Audio Output    | /Audio   |           | Playing sounds      |                                    |
 
+The on-device advisor stub exposes `GET /ping` as its health check. Its `POST /DISPLAY` and `POST /LEDS` endpoints accept the command as a raw `text/plain` request body, such as `THINKING`, `HEARTBEAT`, or `CLEAR`.
+
 
 ### Devices
 Adafruit's Braincraft HAT is reference hardware.
