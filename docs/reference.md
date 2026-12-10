@@ -8,14 +8,14 @@ This page keeps operational and integration details that do not belong in the sh
 
 ## Environment settings
 
-The quickstart needs only `POSTGRES_PASSWORD` in the root `.env` file. The same value is passed to Core and PostgreSQL. Do not commit `.env` or share its contents.
+Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`; the same value is passed to Core and PostgreSQL. The example lists optional application and integration settings. Do not commit `.env` or share its contents. Compose settings can take precedence over `.env`; see the example's comments.
 
 | Variable | Purpose |
 | --- | --- |
 | `IO_KEY`, `IO_USERNAME` | Optional Adafruit IO credentials. Set both to enable its feed tools. |
 | `BRAVE_API_KEY` | Optional key for Brave web and image search. Without a non-blank key those tools are not registered. |
 | `DISCORD_TOKEN` | Optional Discord bot token. |
-| `JOURNIV_URL`, `JOURNIV_EMAIL`, `JOURNIV_PASSWORD` | Optional Journiv connection settings; see below for the Compose configuration needed to override its empty defaults. |
+| `JOURNIV_URL`, `JOURNIV_EMAIL`, `JOURNIV_PASSWORD` | Optional Journiv connection settings. |
 
 ## Optional integrations
 
@@ -42,15 +42,7 @@ Leave `DISCORD_TOKEN` unset or blank to disable Discord. When enabled, Minerva r
 To connect the optional Journiv integration:
 
 1. Start a Journiv server reachable from Minerva. For a new account, the server must allow password registration. Journiv may make its first account an administrator; provision your own administrator first if that is not intended. For an existing account, use its existing password.
-2. Set `JOURNIV_URL`, `JOURNIV_EMAIL` and `JOURNIV_PASSWORD` in `.env`, then replace the three empty Journiv entries in the `core` service's `environment` section of `compose.yaml` or `prod-compose.yaml` with:
-
-   ```yaml
-   JOURNIV_URL: ${JOURNIV_URL:-}
-   JOURNIV_EMAIL: ${JOURNIV_EMAIL:-}
-   JOURNIV_PASSWORD: ${JOURNIV_PASSWORD:-}
-   ```
-
-   The existing empty Compose values override `.env`, so setting the values only in `.env` is not sufficient.
+2. Set `JOURNIV_URL`, `JOURNIV_EMAIL` and `JOURNIV_PASSWORD` in `.env`. Docker Compose uses values from the shell in preference to `.env` if both are set.
 3. Apply the configuration with `docker compose up -d core` (add `-f prod-compose.yaml` after `compose` for production) and check the `core` logs for connection or authentication errors after activity is recorded. Leave `JOURNIV_URL` unset or empty to disable the integration.
 
 From a Compose container, use a hostname reachable from that container; `localhost` refers to the Minerva container itself. Use HTTPS when traffic crosses an untrusted network and keep credentials private.
