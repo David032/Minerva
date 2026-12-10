@@ -1,19 +1,19 @@
 name: Build and Push Images
 
 # This workflow builds multi-arch images and pushes to Docker Hub and GHCR.
-env:
-  # semantic version for metadata-action if desired
-  VERSION: 0.5.2
-  # Remember to set DOCKER_USERNAME and DOCKER_PASSWORD as secrets
 
 on:
   workflow_dispatch:
   push:
     branches: [ "master" ]
     tags: [ 'v*.*.*' ]
+  workflow_run:
+    workflows: [ "Automate Release" ]
+    types: [ completed ]
 
 jobs:
   docker:
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'dev') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,6 +21,35 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'release' || github.sha }}
+          fetch-depth: 0
+
+      - name: Select the release commit for this run
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          RELEASE_SHA=""
+          while read -r candidate; do
+            if [[ "$(git rev-parse "${candidate}^")" == "$SOURCE_SHA" ]]; then
+              RELEASE_SHA="$candidate"
+              break
+            fi
+          done < <(git rev-list --first-parent origin/release)
+
+          if [[ -z "$RELEASE_SHA" ]]; then
+            echo "::error::Could not find the release commit for source commit ${SOURCE_SHA}."
+            exit 1
+          fi
+
+          git checkout --detach "$RELEASE_SHA"
+
+      - name: Read release image version
+        if: ${{ github.event_name == 'workflow_run' }}
+        id: version
+        run: python3 scripts/release_version.py read --pom core/pom.xml --github-output "$GITHUB_OUTPUT"
 
       - name: Login to Docker Hub
         uses: docker/login-action@v4
@@ -54,12 +83,15 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/${{ steps.lower.outputs.repo_name }}
           tags: |
             type=schedule
-            type=ref,event=branch
+            type=ref,event=branch,enable=${{ github.event_name != 'workflow_run' }}
             type=ref,event=pr
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=sha
+            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.event_name == 'workflow_run' }}
+            type=raw,value=${{ steps.version.outputs.minor_tag }},enable=${{ github.event_name == 'workflow_run' }}
+            type=raw,value=${{ steps.version.outputs.major_tag }},enable=${{ github.event_name == 'workflow_run' }}
+            type=sha,enable=${{ github.event_name != 'workflow_run' }}
 
       - name: Show generated image tags and labels (debug)
         run: |

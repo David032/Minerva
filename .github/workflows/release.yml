@@ -1,0 +1,101 @@
+name: Automate Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: Release version increment
+        required: true
+        type: choice
+        options:
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: minerva-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require dev as the release source
+        env:
+          SOURCE_REF: ${{ github.ref }}
+        run: |
+          if [[ "$SOURCE_REF" != "refs/heads/dev" ]]; then
+            echo "::error::Run this workflow from the dev branch."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Java 26
+        uses: actions/setup-java@v6
+        with:
+          java-version: "26"
+          distribution: temurin
+          cache: maven
+
+      - name: Run Python unit tests
+        run: python3 -m unittest discover -s scripts
+
+      - name: Calculate and set release version
+        id: version
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: python3 scripts/release_version.py bump "$RELEASE_TYPE" --pom core/pom.xml --github-output "$GITHUB_OUTPUT"
+
+      - name: Build Maven package
+        working-directory: core
+        run: mvn -B -DskipTests package
+
+      - name: Run Java unit tests
+        working-directory: core
+        run: mvn -B -Dgroups=Unit test
+
+      - name: Prepare release and next development commits
+        id: commits
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add core/pom.xml
+          git commit -m "Release v${RELEASE_VERSION}"
+          RELEASE_SHA="$(git rev-parse HEAD)"
+
+          python3 scripts/release_version.py set "${RELEASE_VERSION}-SNAPSHOT" --pom core/pom.xml
+          git add core/pom.xml
+          git commit -m "Prepare v${RELEASE_VERSION} development"
+
+          echo "release_sha=${RELEASE_SHA}" >> "$GITHUB_OUTPUT"
+          echo "development_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Push release and development branches atomically
+        env:
+          RELEASE_SHA: ${{ steps.commits.outputs.release_sha }}
+        run: git push --atomic origin "${RELEASE_SHA}:refs/heads/release" "HEAD:refs/heads/dev"
+
+      - name: Summarise release
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_SHA: ${{ steps.commits.outputs.release_sha }}
+          DEVELOPMENT_SHA: ${{ steps.commits.outputs.development_sha }}
+        run: |
+          {
+            echo "## Release prepared"
+            echo
+            echo "- Version: \`${RELEASE_VERSION}\`"
+            echo "- Release branch commit: \`${RELEASE_SHA}\`"
+            echo "- Updated \`dev\` to \`${RELEASE_VERSION}-SNAPSHOT\` (\`${DEVELOPMENT_SHA}\`)"
+            echo "- Image publishing starts after this workflow succeeds."
+          } >> "$GITHUB_STEP_SUMMARY"
