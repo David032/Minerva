@@ -109,10 +109,11 @@ jobs:
   report:
     needs: [java-integration, java-unit, python-unit]
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
+    steps:
      - name: Publish test report to PR
-     if: always()
-     uses: EnricoMi/publish-unit-test-result-action@v2
-     with:
-       files: core/target/surefire-reports/*.xml
-       check_name: CI/CD Results
-       comment_mode: always
+       if: always()
+       uses: EnricoMi/publish-unit-test-result-action@v2
+       with:
+        files: core/target/surefire-reports/*.xml
+        check_name: CI/CD Results
+        comment_mode: always
