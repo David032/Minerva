@@ -21,51 +21,98 @@ defaults:
     shell: bash
     working-directory: ./core
 
+permissions:
+  contents: read
+  packages: write
+  issues: read
+  checks: write
+  pull-requests: write
+
 jobs:
-  build-and-test:
+
+  build:
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
-    permissions:
-      contents: read
-      packages: write
-      issues: read
-      checks: write
-      pull-requests: write
-
     steps:
-    - uses: actions/checkout@v7
-    - name: Set up JDK 26
-      uses: actions/setup-java@v6
-      with:
-        java-version: '26'
-        distribution: 'temurin'
-        server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
-        settings-path: ${{ github.workspace }} # location for the settings.xml file
-        cache: maven
+      - uses: actions/checkout@v7
+      - name: Set up Java 26
+        uses: actions/setup-java@v6
+        with:
+          java-version: '26'
+          distribution: 'temurin'
+          cache: maven
+          server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
+          settings-path: ${{ github.workspace }} # location for the settings.xml file
+      - name: Build Project
+        run: mvn -B -DskipTests package
 
-    - name: Build project
-      run: mvn -B -DskipTests package
+  python-unit:
+    needs: build
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run Python Unit tests
+        run: python3 -m unittest discover -s ../scripts
+      - name: Upload Surefire XML reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-unit-test-report
+          path: core/target/surefire-reports/*.xml
+          if-no-files-found: warn
 
-    - name: Run unit tests
-      run: mvn -B -Dgroups=Unit test
+  java-unit:
+    needs: build
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Java 26
+        uses: actions/setup-java@v6
+        with:
+          java-version: '26'
+          distribution: 'temurin'
+          cache: maven
+          server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
+          settings-path: ${{ github.workspace }} # location for the settings.xml file
+      - name: Run unit tests
+        run: mvn -B -Dgroups=Unit test
+      - name: Upload Surefire XML reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-unit-test-report
+          path: core/target/surefire-reports/*.xml
+          if-no-files-found: warn
 
-    - name: Run Python script tests
-      run: python3 -m unittest discover -s ../scripts
+  java-integration:
+    needs: java-unit
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Java 26
+        uses: actions/setup-java@v6
+        with:
+          java-version: '26'
+          distribution: 'temurin'
+          cache: maven
+          server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
+          settings-path: ${{ github.workspace }} # location for the settings.xml file
+      - name: Run java integration tests
+        run: mvn -B -Dgroups=ContinuousIntegration test
+      - name: Upload Surefire XML reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-integration-test-report
+          path: core/target/surefire-reports/*.xml
+          if-no-files-found: warn
 
-    - name: Test project
-      run: mvn -B -Dgroups=ContinuousIntegration test
-
-    - name: Upload Surefire XML reports
-      if: always()
-      uses: actions/upload-artifact@v7
-      with:
-        name: continuous-test-report
-        path: core/target/surefire-reports/*.xml
-        if-no-files-found: warn
-
-    - name: Publish test report to PR
-      if: always()
-      uses: EnricoMi/publish-unit-test-result-action@v2
-      with:
-        files: core/target/surefire-reports/*.xml
-        check_name: CI/CD Results
-        comment_mode: always
+  report:
+    needs: [java-integration, java-unit, python-unit]
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
+     - name: Publish test report to PR
+     if: always()
+     uses: EnricoMi/publish-unit-test-result-action@v2
+     with:
+       files: core/target/surefire-reports/*.xml
+       check_name: CI/CD Results
+       comment_mode: always
