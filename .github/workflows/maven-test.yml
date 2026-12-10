@@ -106,20 +106,20 @@ jobs:
           path: core/target/surefire-reports/*.xml
           if-no-files-found: warn
 
-    python-integration:
-      needs: python-unit
-      runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
-      steps:
-        - uses: actions/checkout@v7
-        - name: Check Compose integration
-          run: python3 -m unittest discover -s ../scripts/integration_tests
-        - name: Upload Surefire XML reports
-          if: always()
-          uses: actions/upload-artifact@v7
-          with:
-            name: python-unit-test-report
-            path: core/target/surefire-reports/*.xml
-            if-no-files-found: warn
+  python-integration:
+    needs: python-unit
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || github.event_name == 'pull_request' && github.base_ref == 'dev' && 'ubuntu-latest' || 'ubuntu-26.04-arm' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Compose integration
+        run: python3 -m unittest discover -s ../scripts/integration_tests
+      - name: Upload Surefire XML reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-unit-test-report
+          path: core/target/surefire-reports/*.xml
+          if-no-files-found: warn
 
   report:
     needs: [java-integration, java-unit, python-unit, python-integration]
