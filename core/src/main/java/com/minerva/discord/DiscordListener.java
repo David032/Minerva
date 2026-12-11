@@ -1,27 +1,25 @@
 package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
-import com.minerva.core.ConversationManager;
-import com.minerva.utils.Directory;
-import com.minerva.utils.FileManager;
-import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
+import com.minerva.core.ConversationContentWorkflow;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-
-import java.io.File;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.management.ManagementFactory;
-import java.net.MalformedURLException;
+import java.nio.file.Files;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.concurrent.CompletionException;
 
-import static java.lang.IO.print;
-
-/**
- * Handles Discord messages and status commands restricted to the configured conversation channel.
- */
+/** Handles channel-scoped Discord messages and commands using the shared conversation workflow. */
 public class DiscordListener extends ListenerAdapter {
+    private static final Logger logger = LoggerFactory.getLogger(DiscordListener.class);
+    private final ConversationContentWorkflow workflow;
     private final String conversationChannelId;
     private final AiActivityGate activityGate;
 
@@ -30,49 +28,73 @@ public class DiscordListener extends ListenerAdapter {
      *
      * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
      * @param activityGate current AI activity state
+     * @param workflow shared content workflow
      */
-    public DiscordListener(String conversationChannelId, AiActivityGate activityGate) {
+    public DiscordListener(String conversationChannelId, AiActivityGate activityGate, ConversationContentWorkflow workflow) {
         this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
         this.activityGate = activityGate;
+        this.workflow = workflow;
     }
 
     @Override
-    public void onMessageReceived(MessageReceivedEvent event)
-    {
+    public void onMessageReceived(MessageReceivedEvent event) {
         if (event.getAuthor().isBot()) return;
         if (!isConversationChannel(event.getChannel().getId())) return;
-        // We don't want to respond to other bot accounts, including ourselves
-        Message message = event.getMessage();
-        String content = message.getContentRaw();
-        String response = null;
-
-        print("Received Message!");
-        if (message.getAttachments().isEmpty()){
-            print("No attachments! Responding via text");
-            response = ConversationManager.sendMessage(content);
-        } else {
-            print("Got a picture!");
-            var attachment = message.getAttachments().getFirst();
-            if (attachment.isImage()) {
-                File output = new File(FileManager.getInstance().getDirectoryPath(Directory.UPLOADS) + "/" + attachment.getFileName());
-                attachment.getProxy().downloadToFile(output)
-                        .thenAccept(file -> System.out.println("Saved image to: " + file.getAbsolutePath()))
-                        .exceptionally(error -> {
-                            error.printStackTrace();
-                            return null;
-                        });
-
+        var images = new ArrayList<ConversationContentWorkflow.Image>();
+        var failures = new ArrayList<String>();
+        var temporaryFiles = new ArrayList<java.nio.file.Path>();
+        try {
+            int attemptedImages = 0;
+            for (var attachment : event.getMessage().getAttachments()) {
+                if (!attachment.isImage()) {
+                    failures.add("A non-image attachment is not supported.");
+                    continue;
+                }
+                if (attemptedImages++ >= ConversationContentWorkflow.MAX_IMAGES) {
+                    failures.add("The image limit of " + ConversationContentWorkflow.MAX_IMAGES + " was exceeded.");
+                    break;
+                }
+                if (attachment.getSize() > ConversationContentWorkflow.MAX_IMAGE_BYTES) {
+                    failures.add("An image exceeds the 5 MB limit.");
+                    continue;
+                }
                 try {
-                    response = ConversationManager.seekImageOpinion(attachment.getFileName(), content);
-                } catch (MalformedURLException e) {
-                    throw new RuntimeException(e);
+                    var temporary = Files.createTempFile("minerva-discord-", ".upload");
+                    temporaryFiles.add(temporary);
+                    byte[] bytes;
+                    try (InputStream stream = attachment.getProxy().download().join()) {
+                        bytes = stream.readNBytes(ConversationContentWorkflow.MAX_IMAGE_BYTES + 1);
+                    }
+                    if (bytes.length > ConversationContentWorkflow.MAX_IMAGE_BYTES) {
+                        throw new IllegalArgumentException("Image exceeds the 5 MB limit.");
+                    }
+                    ConversationContentWorkflow.detectImage(bytes);
+                    Files.write(temporary, bytes);
+                    images.add(new ConversationContentWorkflow.Image(attachment.getFileName(), bytes));
+                } catch (IOException | CompletionException | IllegalArgumentException e) {
+                    logger.warn("Discord attachment could not be downloaded or validated", e);
+                    failures.add("An image could not be downloaded or validated.");
                 }
             }
-        }
-        MessageChannel channel = event.getChannel();
-        if (response != null) {
-            for (String part : DiscordService.splitMessage(response)) {
-                channel.sendMessage(DiscordService.messagePayload(part)).queue();
+            try {
+                String response = workflow.respond(event.getMessage().getContentRaw(), images, failures).response();
+                if (response == null || response.isBlank()) {
+                    response = "I could not produce a response.";
+                }
+                for (String part : DiscordService.splitMessage(response)) {
+                    event.getChannel().sendMessage(DiscordService.messagePayload(part)).queue();
+                }
+            } catch (RuntimeException e) {
+                logger.warn("Discord conversation failed", e);
+                event.getChannel().sendMessage(DiscordService.messagePayload("I could not process this message.")).queue();
+            }
+        } finally {
+            for (var temporary : temporaryFiles) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException e) {
+                    logger.warn("Could not remove temporary Discord attachment", e);
+                }
             }
         }
     }

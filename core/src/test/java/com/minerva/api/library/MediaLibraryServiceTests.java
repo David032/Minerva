@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @Tag("Unit")
@@ -133,5 +134,25 @@ class MediaLibraryServiceTests {
         assertEquals("Uploaded images must be 5 MB or smaller.", error.getMessage());
         verify(file, never()).getBytes();
         verify(curator, never()).decide(anyString(), any(), anyString(), anyString(), anyList());
+    }
+
+    @Test
+    void retainsAlreadyFetchedConversationContentWithProvenanceOnlyAfterCuration() throws IOException {
+        String source = "https://example.com/article";
+        byte[] content = "original article".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var item = mock(MediaLibraryItem.class);
+        when(curator.decide("Title", source, "text/plain", "analysis", List.of()))
+                .thenReturn(new MediaLibraryCurator.Decision(true, "Relevant.", "Summary."));
+        when(store.save(eq("Title"), eq(source), eq("text/plain"), eq("article.txt"),
+                eq("Summary.\n\nanalysis"), eq("Relevant."), any(byte[].class))).thenReturn(item);
+
+        var result = service.considerConversationContent("Title", source, "text/plain", "article.txt",
+                "analysis", List.of(), content);
+
+        assertTrue(result.accepted());
+        assertEquals(item, result.item());
+        verify(store).save(eq("Title"), eq(source), eq("text/plain"), eq("article.txt"),
+                eq("Summary.\n\nanalysis"), eq("Relevant."), org.mockito.AdditionalMatchers.aryEq(content));
+        verifyNoInteractions(articleFetcher, documentFetcher, mediaFetcher);
     }
 }

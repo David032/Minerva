@@ -26,9 +26,9 @@ class DiscordStartupTests {
     @Test
     void doesNotConnectWithoutAToken() {
         try (var builders = mockStatic(JDABuilder.class)) {
-            new DiscordService(null, "conversation", "activity", new AiActivityGate()).start();
-            new DiscordService("", "conversation", "activity", new AiActivityGate()).start();
-            new DiscordService(" \t ", "conversation", "activity", new AiActivityGate()).start();
+            new DiscordService(null, "conversation", "activity", new AiActivityGate(), mock(ConversationContentWorkflow.class)).start();
+            new DiscordService("", "conversation", "activity", new AiActivityGate(), mock(ConversationContentWorkflow.class)).start();
+            new DiscordService(" \t ", "conversation", "activity", new AiActivityGate(), mock(ConversationContentWorkflow.class)).start();
 
             builders.verifyNoInteractions();
         }
@@ -46,7 +46,7 @@ class DiscordStartupTests {
 
         try (var builders = mockStatic(JDABuilder.class)) {
             builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
-            new DiscordService("test-token", "conversation", "activity", new AiActivityGate()).start();
+            new DiscordService("test-token", "conversation", "activity", new AiActivityGate(), mock(ConversationContentWorkflow.class)).start();
 
             builders.verify(() -> JDABuilder.createDefault("test-token"));
             verify(builder).enableIntents(GatewayIntent.MESSAGE_CONTENT);
@@ -57,17 +57,17 @@ class DiscordStartupTests {
 
     @Test
     void onlyEnablesOutboundMessagingWithTokenAndDestination() {
-        assertFalse(new DiscordService("", "conversation", "activity", new AiActivityGate())
+        assertFalse(new DiscordService("", "conversation", "activity", new AiActivityGate(), mock(ConversationContentWorkflow.class))
                 .isActivityMessagingEnabled());
-        assertFalse(new DiscordService("token", "conversation", "", new AiActivityGate())
+        assertFalse(new DiscordService("token", "conversation", "", new AiActivityGate(), mock(ConversationContentWorkflow.class))
                 .isActivityMessagingEnabled());
-        assertTrue(new DiscordService("token", "conversation", "activity", new AiActivityGate())
+        assertTrue(new DiscordService("token", "conversation", "activity", new AiActivityGate(), mock(ConversationContentWorkflow.class))
                 .isActivityMessagingEnabled());
     }
 
     @Test
     void exposesStatusCommandResponses() {
-        var listener = new DiscordListener("conversation", new AiActivityGate());
+        var listener = new DiscordListener("conversation", new AiActivityGate(), mock(ConversationContentWorkflow.class));
 
         assertTrue(listener.commandResponse("status").contains("Minerva is online"));
         assertTrue(listener.commandResponse("resources").contains("JVM heap"));
@@ -78,7 +78,7 @@ class DiscordStartupTests {
     @Test
     void reportsCurrentConversationActivity() {
         var gate = new AiActivityGate();
-        var listener = new DiscordListener("conversation", gate);
+        var listener = new DiscordListener("conversation", gate, mock(ConversationContentWorkflow.class));
 
         try (var ignored = gate.tryBeginConversation().orElseThrow()) {
             assertEquals("Minerva is handling 1 active conversation.", listener.commandResponse("doing"));

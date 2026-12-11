@@ -1,19 +1,31 @@
 package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
+import com.minerva.core.ConversationContentWorkflow;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
+import net.dv8tion.jda.api.utils.NamedAttachmentProxy;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @Tag("Unit")
 class DiscordListenerTests {
@@ -27,7 +39,7 @@ class DiscordListenerTests {
         when(event.getChannel()).thenReturn(channel);
         when(channel.getId()).thenReturn("other-channel");
 
-        new DiscordListener("conversation-channel", new AiActivityGate()).onMessageReceived(event);
+        new DiscordListener("conversation-channel", new AiActivityGate(), mock(ConversationContentWorkflow.class)).onMessageReceived(event);
 
         verify(event, never()).getMessage();
         verify(channel, never()).sendMessage(org.mockito.ArgumentMatchers.any(MessageCreateData.class));
@@ -51,5 +63,90 @@ class DiscordListenerTests {
         var payload = DiscordService.messagePayload("@everyone <@123456789>");
 
         assertTrue(payload.getAllowedMentions().isEmpty());
+    }
+
+    @Test
+    void waitsForDownloadAndKeepsTemporaryFileUntilWorkflowCompletes() throws Exception {
+        var workflow = mock(ConversationContentWorkflow.class);
+        var event = mock(MessageReceivedEvent.class);
+        var message = mock(Message.class);
+        var attachment = mock(Message.Attachment.class);
+        var proxy = mock(NamedAttachmentProxy.class);
+        var channel = mock(MessageChannelUnion.class);
+        var action = mock(MessageCreateAction.class);
+        var started = new CountDownLatch(1);
+        var file = new AtomicReference<Path>();
+        var download = new CompletableFuture<InputStream>();
+        var initial = temporaryFiles();
+        when(event.getAuthor()).thenReturn(mock(User.class));
+        when(event.getMessage()).thenReturn(message);
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("conversation-channel");
+        when(message.getContentRaw()).thenReturn("question https://example.com");
+        when(message.getAttachments()).thenReturn(List.of(attachment));
+        when(attachment.isImage()).thenReturn(true);
+        when(attachment.getFileName()).thenReturn("photo.png");
+        when(attachment.getProxy()).thenReturn(proxy);
+        when(proxy.download()).thenAnswer(invocation -> {
+            started.countDown();
+            return download;
+        });
+        when(workflow.respond(anyString(), anyList(), anyList())).thenAnswer(invocation -> {
+            file.set(temporaryFiles().stream().filter(path -> !initial.contains(path)).findFirst().orElseThrow());
+            assertTrue(Files.exists(file.get()));
+            List<ConversationContentWorkflow.Image> images = invocation.getArgument(1);
+            assertEquals("image/png", ConversationContentWorkflow.detectImage(images.getFirst().bytes()).toString());
+            return new ConversationContentWorkflow.Result("Saved photo.png to the media library.", List.of());
+        });
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var task = executor.submit(() -> new DiscordListener("conversation-channel", new AiActivityGate(), workflow).onMessageReceived(event));
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            verifyNoInteractions(workflow);
+            download.complete(new ByteArrayInputStream(
+                    new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10}));
+            task.get(5, TimeUnit.SECONDS);
+            assertFalse(Files.exists(file.get()));
+        }
+        verify(workflow).respond(eq("question https://example.com"), anyList(), eq(List.of()));
+        verify(channel).sendMessage(argThat((MessageCreateData data) ->
+                data.getContent().equals("Saved photo.png to the media library.") && data.getAllowedMentions().isEmpty()));
+        verify(action).queue();
+    }
+
+    @Test
+    void reportsDownloadAndUnsupportedAttachmentFailures() throws Exception {
+        var workflow = mock(ConversationContentWorkflow.class);
+        var event = mock(MessageReceivedEvent.class);
+        var message = mock(Message.class);
+        var image = mock(Message.Attachment.class);
+        var other = mock(Message.Attachment.class);
+        var proxy = mock(NamedAttachmentProxy.class);
+        var channel = mock(MessageChannelUnion.class);
+        var action = mock(MessageCreateAction.class);
+        when(event.getAuthor()).thenReturn(mock(User.class));
+        when(event.getMessage()).thenReturn(message);
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("conversation-channel");
+        when(message.getContentRaw()).thenReturn("");
+        when(message.getAttachments()).thenReturn(List.of(image, other));
+        when(image.isImage()).thenReturn(true);
+        when(image.getProxy()).thenReturn(proxy);
+        var initial = temporaryFiles();
+        when(proxy.download()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("download failed")));
+        when(workflow.respond(anyString(), anyList(), anyList()))
+                .thenReturn(new ConversationContentWorkflow.Result("partial", List.of()));
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+        new DiscordListener("conversation-channel", new AiActivityGate(), workflow).onMessageReceived(event);
+        verify(workflow).respond(eq(""), eq(List.of()), argThat(failures -> failures.size() == 2));
+        assertEquals(initial, temporaryFiles());
+        verify(action).queue();
+    }
+
+    private static List<Path> temporaryFiles() throws Exception {
+        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+            return files.filter(path -> path.getFileName().toString().startsWith("minerva-discord-"))
+                    .sorted().toList();
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
+import com.minerva.core.ConversationContentWorkflow;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -30,6 +31,7 @@ public class DiscordService {
     private final String conversationChannelId;
     private final String activityChannelId;
     private final AiActivityGate activityGate;
+    private final ConversationContentWorkflow workflow;
     private volatile JDA api;
 
     /**
@@ -39,17 +41,20 @@ public class DiscordService {
      * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
      * @param activityChannelId channel for heartbeat results and explicitly requested messages
      * @param activityGate current AI activity state
+     * @param workflow shared conversation content workflow
      */
     public DiscordService(
             @Value("${minerva.discord.token:}") String token,
             @Value("${minerva.discord.conversation-channel-id:}") String conversationChannelId,
             @Value("${minerva.discord.activity-channel-id:}") String activityChannelId,
-            AiActivityGate activityGate
+            AiActivityGate activityGate,
+            ConversationContentWorkflow workflow
     ) {
         this.token = token == null ? "" : token;
         this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
         this.activityChannelId = activityChannelId == null ? "" : activityChannelId;
         this.activityGate = activityGate;
+        this.workflow = workflow;
     }
 
     /**
@@ -65,7 +70,7 @@ public class DiscordService {
         JDA connection = JDABuilder.createDefault(token)
                 .enableIntents(GatewayIntent.MESSAGE_CONTENT)
                 .build();
-        connection.addEventListener(new DiscordListener(conversationChannelId, activityGate));
+        connection.addEventListener(new DiscordListener(conversationChannelId, activityGate, workflow));
         connection.updateCommands()
                 .addCommands(
                         Commands.slash("status", "Show Minerva and device status"),

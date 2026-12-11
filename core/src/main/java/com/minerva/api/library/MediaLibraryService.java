@@ -157,6 +157,25 @@ public class MediaLibraryService {
     }
 
     /**
+     * Considers already validated conversation content without fetching it again.
+     *
+     * @param title display title
+     * @param source original public URL, or null for an attachment
+     * @param contentType validated content type
+     * @param fileName suitable name for the retained content
+     * @param text extracted content or analysis
+     * @param media prepared media for the selective curator
+     * @param content original bytes, or a readable article snapshot
+     * @return the curator's decision and persisted item when accepted
+     * @throws IOException if curation or persistence fails
+     */
+    public Submission considerConversationContent(String title, String source, String contentType,
+            String fileName, String text, List<RemoteMediaFetcher.MediaAsset> media, byte[] content)
+            throws IOException {
+        return consider(title, source, contentType, fileName, text, media, content);
+    }
+
+    /**
      * Lists accepted items, newest first.
      *
      * @return saved library metadata
