@@ -7,6 +7,7 @@ import com.minerva.api.personality.MediaPreprocessor;
 import com.minerva.api.personality.RemoteArticleFetcher;
 import com.minerva.api.personality.RemoteDocumentFetcher;
 import com.minerva.api.personality.RemoteMediaFetcher;
+import com.minerva.core.journiv.JournivService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,7 @@ public class ConversationContentWorkflow {
     private final ConversationContentAnalyser analyser;
     private final InterestMemoryStore interests;
     private final MediaLibraryService library;
+    private final JournivService journiv;
 
     /**
      * Creates the shared conversation workflow.
@@ -55,10 +57,12 @@ public class ConversationContentWorkflow {
      * @param analyser independent content analyser
      * @param interests persisted scored interests
      * @param library selective media library
+     * @param journiv recorder for completed conversations
      */
     public ConversationContentWorkflow(RemoteArticleFetcher articles, RemoteDocumentFetcher documents,
             RemoteMediaFetcher mediaFetcher, MediaDocumentExtractor extractor, MediaPreprocessor preprocessor,
-            ConversationContentAnalyser analyser, InterestMemoryStore interests, MediaLibraryService library) {
+            ConversationContentAnalyser analyser, InterestMemoryStore interests, MediaLibraryService library,
+            JournivService journiv) {
         this.articles = articles;
         this.documents = documents;
         this.mediaFetcher = mediaFetcher;
@@ -67,6 +71,7 @@ public class ConversationContentWorkflow {
         this.analyser = analyser;
         this.interests = interests;
         this.library = library;
+        this.journiv = journiv;
     }
 
     /**
@@ -207,7 +212,9 @@ public class ConversationContentWorkflow {
                 suffix.append("\n\n").append(result.findings().substring(result.findings().lastIndexOf('\n') + 1));
             }
         }
-        return new Result(response + suffix, List.copyOf(results));
+        String finalResponse = response + suffix;
+        journiv.record(images.isEmpty() ? "text" : "image", original, finalResponse);
+        return new Result(finalResponse, List.copyOf(results));
     }
 
     private Candidate fetch(String link) throws IOException {

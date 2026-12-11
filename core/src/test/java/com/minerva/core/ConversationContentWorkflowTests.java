@@ -3,6 +3,7 @@ package com.minerva.core;
 import com.minerva.api.library.MediaLibraryItem;
 import com.minerva.api.library.MediaLibraryService;
 import com.minerva.api.personality.*;
+import com.minerva.core.journiv.JournivService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ class ConversationContentWorkflowTests {
     private ConversationContentAnalyser analyser;
     private InterestMemoryStore interests;
     private MediaLibraryService library;
+    private JournivService journiv;
     private ConversationContentWorkflow workflow;
 
     @BeforeEach
@@ -33,9 +35,10 @@ class ConversationContentWorkflowTests {
         analyser = mock(ConversationContentAnalyser.class);
         interests = mock(InterestMemoryStore.class);
         library = mock(MediaLibraryService.class);
+        journiv = mock(JournivService.class);
         workflow = new ConversationContentWorkflow(articles, mock(RemoteDocumentFetcher.class),
                 mock(RemoteMediaFetcher.class), mock(MediaDocumentExtractor.class), preprocessor,
-                analyser, interests, library);
+                analyser, interests, library, journiv);
         when(preprocessor.prepare(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
         when(interests.loadScoredInterests()).thenReturn(List.of());
     }
@@ -60,6 +63,7 @@ class ConversationContentWorkflowTests {
             assertEquals(List.of("analysis", "analysis", "response"), order);
             assertEquals(2, result.items().size());
             assertEquals("reply", result.response());
+            verify(journiv).record("image", "Look " + url + " and " + url, "reply");
             verify(articles, times(1)).fetch(url);
         }
     }
@@ -124,6 +128,7 @@ class ConversationContentWorkflowTests {
             assertTrue(result.response().contains("could not generate a response"));
             assertTrue(result.response().contains("Saved garden.png"));
             assertEquals(ConversationContentWorkflow.Curation.ACCEPTED, result.items().getFirst().curation());
+            verify(journiv).record("image", "", result.response());
         }
     }
 
@@ -136,6 +141,7 @@ class ConversationContentWorkflowTests {
             var result = workflow.respond("Please read " + url, List.of(), List.of());
             assertEquals(ConversationContentWorkflow.Status.UNSUPPORTED, result.items().getFirst().status());
             assertTrue(result.response().contains("could not inspect"));
+            verify(journiv).record("text", "Please read " + url, result.response());
             verifyNoInteractions(analyser, library);
         }
     }

@@ -368,7 +368,6 @@ public class ConversationManager {
             if (response == null || response.isBlank()) {
                 throw new IllegalStateException("The model returned an empty conversation response.");
             }
-            journivService.record("text", message, response);
             return response;
         }
     }
