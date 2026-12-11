@@ -139,10 +139,6 @@ public class ConversationManager {
                 .memoriesRootDirectory(pathToMemories)
                 .build();
 
-        MessageChatMemoryAdvisor shortTermMemoryAdvisor = MessageChatMemoryAdvisor
-                .builder(MessageWindowChatMemory.builder().maxMessages(20).build())
-                .build();
-
         AutoMemoryTools memoryTools = AutoMemoryTools.builder()
                 .memoriesDir(pathToMemories)
                 .build();
@@ -152,7 +148,6 @@ public class ConversationManager {
         activeAdvisors = new Advisor[] {
                 sessionMemoryAdvisor,
                 longTermMemoryAdvisor,
-                shortTermMemoryAdvisor,
                 new LoggerAdvisor(),
                 new HmiAdvisor()
         };

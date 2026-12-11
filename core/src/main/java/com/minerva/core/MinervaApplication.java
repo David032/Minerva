@@ -66,13 +66,6 @@ public class MinervaApplication {
     }
 
     @Bean
-    ChatMemory jdbcChatMemory(JdbcChatMemoryRepository chatMemoryRepository) {
-        return MessageWindowChatMemory.builder()
-                .chatMemoryRepository(chatMemoryRepository)
-                .build();
-    }
-
-    @Bean
     FileManager fileManager() {
         return FileManager.getInstance();
     }
