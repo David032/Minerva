@@ -10,6 +10,10 @@ Minerva combines local conversation and memory features with optional tools and 
 
 Minerva keeps conversation history and provides short- and long-term memory tools. Memory and chat data are stored with the local PostgreSQL database; backups and data-directory access should therefore be treated as sensitive.
 
+Web chat and Discord analyse supported images and public links before responding. A message can include up to three JPEG, PNG, GIF or WebP images (5 MB each) and three distinct links. Public HTML pages, PDF URLs ending in `.pdf`, and direct supported image or video URLs can be analysed; inaccessible, unsupported, private-network and redirected links are reported as unavailable. Discord reports unsupported attachments rather than analysing them.
+
+When a message or successfully analysed item contains a saved interest keyword scored 4 or 5, Minerva may consider retaining that item in its selective media library. Matching is literal and case-insensitive, so synonyms may not trigger consideration. Accepted images are saved locally without asking first, and confirmed saves are reported in both web chat and Discord. Accepted linked material is also stored locally; saved items can be removed at `/library`. Consider whether you have permission to retain third-party material before sharing it.
+
 ## Personality and About page
 
 Upload a PDF, HTML page or image at `/personality`, or provide a public image URL. A ZIP can contain up to 10,000 nested files, with a 1 GB compressed limit, 2 GB total uncompressed non-CSS content and a 20 MB limit per non-CSS file. CSS files are ignored. Unsupported files and individual processing failures are reported.

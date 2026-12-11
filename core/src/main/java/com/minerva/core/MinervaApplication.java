@@ -30,7 +30,7 @@ public class MinervaApplication {
         var app = SpringApplication.run(MinervaApplication.class, args);
         var env = Objects.requireNonNull(app).getEnvironment();
 
-        startDiscord(System.getenv("DISCORD_TOKEN"));
+        startDiscord(System.getenv("DISCORD_TOKEN"), app.getBean(DiscordListener.class));
 
         OllamaConnector.getInstance(env.getProperty("spring.ai.ollama.base-url"))
                 .connectToOllama(env.getProperty("spring.ai.ollama.base-url"), env.getProperty("ollama.required-model"));
@@ -52,7 +52,7 @@ public class MinervaApplication {
      *
      * @param token the Discord bot token, or {@code null} to disable the integration
      */
-    static void startDiscord(String token) {
+    static void startDiscord(String token, DiscordListener listener) {
         if (token == null || token.isBlank()) {
             print("Discord token has not been set!");
             return;
@@ -61,7 +61,7 @@ public class MinervaApplication {
         print("Discord token has been set!");
         JDA api = JDABuilder.createDefault(token)
                 .enableIntents(GatewayIntent.MESSAGE_CONTENT).build();
-        api.addEventListener(new DiscordListener());
+        api.addEventListener(listener);
         print(api.getStatus());
     }
 

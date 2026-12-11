@@ -18,9 +18,10 @@ class DiscordStartupTests {
     @Test
     void doesNotConnectWithoutAToken() {
         try (var builders = mockStatic(JDABuilder.class)) {
-            MinervaApplication.startDiscord(null);
-            MinervaApplication.startDiscord("");
-            MinervaApplication.startDiscord(" \t ");
+            var listener = mock(DiscordListener.class);
+            MinervaApplication.startDiscord(null, listener);
+            MinervaApplication.startDiscord("", listener);
+            MinervaApplication.startDiscord(" \t ", listener);
 
             builders.verifyNoInteractions();
         }
@@ -35,7 +36,7 @@ class DiscordStartupTests {
             when(builder.enableIntents(GatewayIntent.MESSAGE_CONTENT)).thenReturn(builder);
             when(builder.build()).thenReturn(api);
 
-            MinervaApplication.startDiscord("test-token");
+            MinervaApplication.startDiscord("test-token", mock(DiscordListener.class));
 
             builders.verify(() -> JDABuilder.createDefault("test-token"));
             verify(builder).enableIntents(GatewayIntent.MESSAGE_CONTENT);
