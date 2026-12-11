@@ -7,6 +7,7 @@ import com.minerva.api.personality.InterestMemoryStore;
 import com.minerva.api.library.MediaLibraryTools;
 import com.minerva.discord.DiscordListener;
 import com.minerva.tools.DateTimeTools;
+import com.minerva.tools.gpio.Bme280Tools;
 import com.minerva.tools.BraveImageSearchTools;
 import com.minerva.core.reminders.ReminderTools;
 import com.minerva.core.routines.RoutineTools;
@@ -100,6 +101,7 @@ public class ConversationManager {
     /// @param sessionService The SessionService used for managing user sessions.
     /// @param skillImportService service used to load and refresh imported skills.
     /// @param dateTimeTools date/time tools exposed to the assistant.
+    /// @param bme280Tools environmental sensor tools exposed to the assistant.
     /// @param reminderTools reminder tools exposed to the assistant.
     /// @param routineTools recurring routine tools exposed to the assistant.
     /// @param rssTools RSS tools exposed to the assistant.
@@ -115,6 +117,7 @@ public class ConversationManager {
             SessionService sessionService,
             SkillImportService skillImportService,
             DateTimeTools dateTimeTools,
+            Bme280Tools bme280Tools,
             ReminderTools reminderTools,
             RoutineTools routineTools,
             RssTools rssTools,
@@ -175,6 +178,7 @@ public class ConversationManager {
                 todoTool,
                 new SkillImportTools(skillImportService),
                 dateTimeTools,
+                bme280Tools,
                 reminderTools,
                 routineTools,
                 rssTools,

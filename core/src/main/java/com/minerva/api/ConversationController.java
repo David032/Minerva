@@ -13,6 +13,7 @@ import com.minerva.api.personality.MediaPersonalityService;
 import com.minerva.api.library.MediaLibraryTools;
 import com.minerva.tools.DateTimeTools;
 import com.minerva.tools.RssTools;
+import com.minerva.tools.gpio.Bme280Tools;
 import com.minerva.skills.SkillImportService;
 import com.minerva.utils.FileManager;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,7 @@ public class ConversationController {
             SessionService sessionService,
             SkillImportService skillImportService,
             DateTimeTools dateTimeTools,
+            Bme280Tools bme280Tools,
             ReminderTools reminderTools,
             RoutineTools routineTools,
             RssTools rssTools,
@@ -60,7 +62,7 @@ public class ConversationController {
             @Value("${minerva.tool-search.enabled:false}") boolean toolSearchEnabled
     ) throws IOException {
         ConversationManager.Initialize(
-                ai, sessionService, skillImportService, dateTimeTools, reminderTools, routineTools,
+                ai, sessionService, skillImportService, dateTimeTools, bme280Tools, reminderTools, routineTools,
                 rssTools, mediaLibraryTools, personalityService, activityGate, journivService, journivTools,
                 customizationTools, discordMessageTools,
                 toolSearchEnabled

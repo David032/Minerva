@@ -21,6 +21,14 @@ The browser communicates with Core over HTTP on port 8080. Core uses PostgreSQL 
 
 Minerva's user-managed files are stored under `/MinervaOS` in the core data volume. Database data, Ollama models and voice caches use separate volumes, so removing one service's data does not require deleting the others.
 
+## GPIO hardware
+
+GPIO access is disabled by default. The development Compose service explicitly keeps it disabled, so local runs and CI do not require a Raspberry Pi or attached sensors. The production Compose service enables Pi4J's FFM provider and maps only `/dev/gpiochip0`, `/dev/i2c-1` and `/dev/spidev0.0` into Core. The container remains the unprivileged `app` user; set `GPIO_GID`, `I2C_GID` and `SPI_GID` in `.env` to the corresponding numeric host group IDs (obtain them with `stat -c '%g' <device>`).
+
+On the Raspberry Pi 5 header, the default hardware configuration uses I2C bus 1 and BME280 address `0x76`. The BrainCraft HAT display uses SPI0 CE0, GPIO 25 for display data/command and GPIO 26 for its backlight; its three Dotstar LEDs use GPIO 5 for data and GPIO 6 for clock. Override `MINERVA_GPIO_I2C_BUS`, `MINERVA_GPIO_I2C_ADDRESS`, `MINERVA_BRAINCRAFT_DISPLAY_HEIGHT` or `MINERVA_BRAINCRAFT_DOTSTAR_LED_COUNT` if the attached hardware differs. Enable I2C and SPI on the host before starting the production stack.
+
+The BME280 tools report an explicit unavailable status when GPIO is disabled or the sensor cannot be initialised. The BrainCraft HAT facade exposes availability checks and throws an explicit error if a caller requests an unavailable peripheral. Physical device operation must be smoke-tested on the target Pi; Compose configuration and unit tests do not emulate the kernel device drivers.
+
 ## Repository layout
 
 - `core/` contains the Java application, resources, tests and Maven build.

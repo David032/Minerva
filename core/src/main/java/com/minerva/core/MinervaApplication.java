@@ -14,7 +14,7 @@ import static java.lang.IO.*;
 
 @SpringBootApplication(scanBasePackages = {
         "com.minerva.core", "com.minerva.api", "com.minerva.skills",
-        "com.minerva.tools", "com.minerva.discord"
+        "com.minerva.tools", "com.minerva.discord", "com.minerva.devices"
 })
 @EnableScheduling
 public class MinervaApplication {

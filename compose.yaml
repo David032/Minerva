@@ -30,6 +30,7 @@ services:
       JOURNIV_PASSWORD: ${JOURNIV_PASSWORD:-}
       TERMINAL_INPUT: False
       IS_PI_5: False
+      MINERVA_GPIO_ENABLED: "false"
       IO_KEY: ${IO_KEY:-}
       IO_USERNAME: ${IO_USERNAME:-}
       BRAVE_API_KEY: ${BRAVE_API_KEY:-}
