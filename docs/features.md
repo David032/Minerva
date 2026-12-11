@@ -66,6 +66,12 @@ The default limit is 50 routines, including disabled ones (`minerva.routines.max
 
 Cancellation is cooperative: a timed-out tool or model call may ignore interruption and continue in the background. Further routines and heartbeats are skipped while that worker remains active. Routine timeouts do not bound the separate normal heartbeat. Use trusted, bounded instructions and tools. Run only one Minerva instance against a database; routine selection and restart recovery are not coordinated across instances. Execution history is retained without automatic deletion.
 
+## Discord
+
+Set `DISCORD_TOKEN` to enable the optional Discord bot, and enable the Message Content Intent for the application in the Discord Developer Portal. Set `DISCORD_CHANNEL_ID` to the one text channel where Minerva accepts messages and `/status`, `/resources`, and `/doing` slash commands; messages in other channels are ignored. Set `DISCORD_ACTIVITY_CHANNEL_ID` to a separate text channel to post successful heartbeat results and messages that the user explicitly asks Minerva to send. Minerva does not send Discord messages when the activity channel is unset.
+
+The status command reports the host operating system and application uptime. Resource usage reports JVM heap use, available processors, and host CPU and physical memory when the JVM provides those metrics. The activity command reports whether Minerva is idle, handling conversations, or running a heartbeat. Commands are registered as global Discord commands and may take time to appear after first startup.
+
 ## Tool search
 
 Tool search is enabled by default. Set `MINERVA_TOOL_SEARCH_ENABLED=false` in the environment or Compose `.env` file and restart Minerva to disable it; when enabled it lets the assistant and heartbeat discover tools on demand using a local keyword index. This can reduce the tool definitions sent to the model, but requires the configured model to search for and call tools reliably; keyword searches can miss relevant tools. If tools stop working, set it to `false` and restart to restore the normal tool-calling path. Minerva does not automatically retry failed tool calls because a tool may already have performed an action.

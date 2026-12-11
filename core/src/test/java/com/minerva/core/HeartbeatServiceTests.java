@@ -1,5 +1,6 @@
 package com.minerva.core;
 
+import com.minerva.discord.DiscordService;
 import com.minerva.utils.FileManager;
 import com.minerva.core.journiv.JournivService;
 import com.minerva.core.routines.RoutineRunner;
@@ -36,6 +37,7 @@ class HeartbeatServiceTests {
     private final HeartbeatAssistant assistant = mock(HeartbeatAssistant.class);
     private final JournivService journivService = mock(JournivService.class);
     private final RoutineRunner routineRunner = mock(RoutineRunner.class);
+    private final DiscordService discordService = mock(DiscordService.class);
     private HeartbeatMemoryStore heartbeatMemoryStore;
     private HeartbeatService service;
 
@@ -44,7 +46,8 @@ class HeartbeatServiceTests {
         when(routineRunner.runOne()).thenReturn(true);
         heartbeatMemoryStore = new HeartbeatMemoryStore(temporaryDirectory.resolve("heartbeat-memories.json"));
         service = new HeartbeatService(
-                activityGate, fileManager, assistant, journivService, routineRunner, heartbeatMemoryStore);
+                activityGate, fileManager, assistant, journivService, routineRunner, heartbeatMemoryStore,
+                discordService);
     }
 
     @Test
@@ -97,6 +100,7 @@ class HeartbeatServiceTests {
 
         verify(assistant).run(eq("Check the latest system status"), any());
         verify(journivService).record("heartbeat", "", "Checked the status");
+        verify(discordService).postHeartbeatActivity("Checked the status");
         var saved = heartbeatMemoryStore.loadRecent(1).getFirst();
         assertTrue(saved.status().equals("SUCCEEDED"));
         assertTrue(saved.outcome().equals("Checked the status"));
@@ -154,7 +158,7 @@ class HeartbeatServiceTests {
         Files.writeString(blockingFile, "block");
         var failingStore = new HeartbeatMemoryStore(blockingFile.resolve("heartbeat-memories.json"));
         var failingService = new HeartbeatService(
-                activityGate, fileManager, assistant, journivService, routineRunner, failingStore);
+                activityGate, fileManager, assistant, journivService, routineRunner, failingStore, discordService);
 
         assertThrows(IllegalStateException.class, failingService::runIfIdle);
 

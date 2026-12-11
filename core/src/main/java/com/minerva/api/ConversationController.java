@@ -3,6 +3,7 @@ package com.minerva.api;
 import com.minerva.core.ConversationManager;
 import com.minerva.core.ConversationContentWorkflow;
 import com.minerva.core.AiActivityGate;
+import com.minerva.discord.DiscordMessageTools;
 import com.minerva.core.reminders.ReminderTools;
 import com.minerva.core.routines.RoutineTools;
 import com.minerva.core.journiv.JournivService;
@@ -54,13 +55,14 @@ public class ConversationController {
             JournivService journivService,
             JournivTools journivTools,
             CustomizationTools customizationTools,
+            DiscordMessageTools discordMessageTools,
             ConversationContentWorkflow contentWorkflow,
             @Value("${minerva.tool-search.enabled:false}") boolean toolSearchEnabled
     ) throws IOException {
         ConversationManager.Initialize(
                 ai, sessionService, skillImportService, dateTimeTools, reminderTools, routineTools,
                 rssTools, mediaLibraryTools, personalityService, activityGate, journivService, journivTools,
-                customizationTools,
+                customizationTools, discordMessageTools,
                 toolSearchEnabled
         );
         fileManager = FileManager.getInstance();

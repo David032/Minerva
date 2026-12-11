@@ -2,6 +2,7 @@ package com.minerva.core;
 
 import com.minerva.advisors.HmiAdvisor;
 import com.minerva.advisors.LoggerAdvisor;
+import com.minerva.discord.DiscordMessageTools;
 import com.minerva.api.personality.InterestMemoryStore;
 import com.minerva.api.library.MediaLibraryTools;
 import com.minerva.discord.DiscordListener;
@@ -123,6 +124,7 @@ public class ConversationManager {
             JournivService journivService,
             JournivTools journivTools,
             CustomizationTools customizationTools,
+            DiscordMessageTools discordMessageTools,
             boolean toolSearchEnabled
     ) throws IOException {
         ConversationManager.activityGate = activityGate;
@@ -180,6 +182,10 @@ public class ConversationManager {
                 personalityService,
                 customizationTools
         };
+        if (discordMessageTools.isEnabled()) {
+            activeTools = Arrays.copyOf(activeTools, activeTools.length + 1);
+            activeTools[activeTools.length - 1] = discordMessageTools;
+        }
         if (journivService.enabled()) {
             activeTools = Arrays.copyOf(activeTools, activeTools.length + 1);
             activeTools[activeTools.length - 1] = journivTools;

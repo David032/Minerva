@@ -1,5 +1,6 @@
 package com.minerva.discord;
 
+import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
@@ -7,6 +8,7 @@ import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.utils.NamedAttachmentProxy;
+import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +30,42 @@ import static org.mockito.Mockito.*;
 @Tag("Unit")
 class DiscordListenerTests {
     @Test
+    void ignoresMessagesOutsideTheConfiguredConversationChannel() {
+        var event = mock(MessageReceivedEvent.class);
+        var author = mock(User.class);
+        var channel = mock(MessageChannelUnion.class);
+        when(event.getAuthor()).thenReturn(author);
+        when(author.isBot()).thenReturn(false);
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("other-channel");
+
+        new DiscordListener("conversation-channel", new AiActivityGate(), mock(ConversationContentWorkflow.class)).onMessageReceived(event);
+
+        verify(event, never()).getMessage();
+        verify(channel, never()).sendMessage(org.mockito.ArgumentMatchers.any(MessageCreateData.class));
+    }
+
+    @Test
+    void splitsLongMessagesWithoutExceedingDiscordLimit() {
+        String message = "Minerva status update 🙂\n".repeat(200);
+
+        var parts = DiscordService.splitMessage(message);
+
+        assertTrue(parts.size() > 1);
+        assertTrue(parts.stream().allMatch(part -> part.length() <= 2_000));
+        assertEquals(message, String.join("", parts));
+        assertTrue(parts.stream().noneMatch(part -> !part.isEmpty()
+                && Character.isHighSurrogate(part.charAt(part.length() - 1))));
+    }
+
+    @Test
+    void doesNotAllowGeneratedMessagesToPingDiscordUsersOrRoles() {
+        var payload = DiscordService.messagePayload("@everyone <@123456789>");
+
+        assertTrue(payload.getAllowedMentions().isEmpty());
+    }
+
+    @Test
     void waitsForDownloadAndKeepsTemporaryFileUntilWorkflowCompletes() throws Exception {
         var workflow = mock(ConversationContentWorkflow.class);
         var event = mock(MessageReceivedEvent.class);
@@ -43,6 +81,7 @@ class DiscordListenerTests {
         when(event.getAuthor()).thenReturn(mock(User.class));
         when(event.getMessage()).thenReturn(message);
         when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("conversation-channel");
         when(message.getContentRaw()).thenReturn("question https://example.com");
         when(message.getAttachments()).thenReturn(List.of(attachment));
         when(attachment.isImage()).thenReturn(true);
@@ -59,9 +98,9 @@ class DiscordListenerTests {
             assertEquals("image/png", ConversationContentWorkflow.detectImage(images.getFirst().bytes()).toString());
             return new ConversationContentWorkflow.Result("Saved photo.png to the media library.", List.of());
         });
-        when(channel.sendMessage("Saved photo.png to the media library.")).thenReturn(action);
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
         try (var executor = Executors.newSingleThreadExecutor()) {
-            var task = executor.submit(() -> new DiscordListener(workflow).onMessageReceived(event));
+            var task = executor.submit(() -> new DiscordListener("conversation-channel", new AiActivityGate(), workflow).onMessageReceived(event));
             assertTrue(started.await(5, TimeUnit.SECONDS));
             verifyNoInteractions(workflow);
             download.complete(new ByteArrayInputStream(
@@ -70,7 +109,8 @@ class DiscordListenerTests {
             assertFalse(Files.exists(file.get()));
         }
         verify(workflow).respond(eq("question https://example.com"), anyList(), eq(List.of()));
-        verify(channel).sendMessage("Saved photo.png to the media library.");
+        verify(channel).sendMessage(argThat((MessageCreateData data) ->
+                data.getContent().equals("Saved photo.png to the media library.") && data.getAllowedMentions().isEmpty()));
         verify(action).queue();
     }
 
@@ -87,6 +127,7 @@ class DiscordListenerTests {
         when(event.getAuthor()).thenReturn(mock(User.class));
         when(event.getMessage()).thenReturn(message);
         when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("conversation-channel");
         when(message.getContentRaw()).thenReturn("");
         when(message.getAttachments()).thenReturn(List.of(image, other));
         when(image.isImage()).thenReturn(true);
@@ -95,8 +136,8 @@ class DiscordListenerTests {
         when(proxy.download()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("download failed")));
         when(workflow.respond(anyString(), anyList(), anyList()))
                 .thenReturn(new ConversationContentWorkflow.Result("partial", List.of()));
-        when(channel.sendMessage("partial")).thenReturn(action);
-        new DiscordListener(workflow).onMessageReceived(event);
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+        new DiscordListener("conversation-channel", new AiActivityGate(), workflow).onMessageReceived(event);
         verify(workflow).respond(eq(""), eq(List.of()), argThat(failures -> failures.size() == 2));
         assertEquals(initial, temporaryFiles());
         verify(action).queue();

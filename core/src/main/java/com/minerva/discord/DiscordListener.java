@@ -1,36 +1,45 @@
 package com.minerva.discord;
 
+import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.concurrent.CompletionException;
 
-/** Adapts Discord messages and attachments to the shared conversation workflow. */
-@Component
+/** Handles channel-scoped Discord messages and commands using the shared conversation workflow. */
 public class DiscordListener extends ListenerAdapter {
     private static final Logger logger = LoggerFactory.getLogger(DiscordListener.class);
     private final ConversationContentWorkflow workflow;
+    private final String conversationChannelId;
+    private final AiActivityGate activityGate;
 
     /**
-     * Creates a Discord adapter.
+     * Creates a listener scoped to one conversation channel.
      *
+     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param activityGate current AI activity state
      * @param workflow shared content workflow
      */
-    public DiscordListener(ConversationContentWorkflow workflow) {
+    public DiscordListener(String conversationChannelId, AiActivityGate activityGate, ConversationContentWorkflow workflow) {
+        this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
+        this.activityGate = activityGate;
         this.workflow = workflow;
     }
 
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
         if (event.getAuthor().isBot()) return;
+        if (!isConversationChannel(event.getChannel().getId())) return;
         var images = new ArrayList<ConversationContentWorkflow.Image>();
         var failures = new ArrayList<String>();
         var temporaryFiles = new ArrayList<java.nio.file.Path>();
@@ -72,17 +81,12 @@ public class DiscordListener extends ListenerAdapter {
                 if (response == null || response.isBlank()) {
                     response = "I could not produce a response.";
                 }
-                for (int start = 0; start < response.length();) {
-                    int end = Math.min(start + 2000, response.length());
-                    if (end < response.length() && Character.isHighSurrogate(response.charAt(end - 1))) {
-                        end--;
-                    }
-                    event.getChannel().sendMessage(response.substring(start, end)).queue();
-                    start = end;
+                for (String part : DiscordService.splitMessage(response)) {
+                    event.getChannel().sendMessage(DiscordService.messagePayload(part)).queue();
                 }
             } catch (RuntimeException e) {
                 logger.warn("Discord conversation failed", e);
-                event.getChannel().sendMessage("I could not process this message.").queue();
+                event.getChannel().sendMessage(DiscordService.messagePayload("I could not process this message.")).queue();
             }
         } finally {
             for (var temporary : temporaryFiles) {
@@ -93,5 +97,74 @@ public class DiscordListener extends ListenerAdapter {
                 }
             }
         }
+    }
+
+    @Override
+    public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
+        if (!isConversationChannel(event.getChannel().getId())) {
+            event.reply("Use Minerva's configured conversation channel for commands.")
+                    .setEphemeral(true)
+                    .queue();
+            return;
+        }
+        String response = commandResponse(event.getName());
+        if (response == null) {
+            return;
+        }
+        event.reply(response).setEphemeral(true).queue();
+    }
+
+    private boolean isConversationChannel(String channelId) {
+        return !conversationChannelId.isBlank() && conversationChannelId.equals(channelId);
+    }
+
+    /**
+     * Builds the response for a supported Discord status command.
+     *
+     * @param command slash-command name
+     * @return command response, or {@code null} for an unsupported command
+     */
+    public String commandResponse(String command) {
+        return switch (command) {
+            case "status" -> statusResponse();
+            case "resources" -> resourcesResponse();
+            case "doing" -> "Minerva is " + activityGate.currentActivity() + ".";
+            default -> null;
+        };
+    }
+
+    private static String statusResponse() {
+        var runtime = ManagementFactory.getRuntimeMXBean();
+        Duration uptime = Duration.ofMillis(runtime.getUptime());
+        long days = uptime.toDays();
+        long hours = uptime.toHoursPart();
+        long minutes = uptime.toMinutesPart();
+        String os = System.getProperty("os.name", "unknown") + " " + System.getProperty("os.version", "");
+        return "Minerva is online on " + os.trim() + ". Uptime: "
+                + (days > 0 ? days + "d " : "") + hours + "h " + minutes + "m.";
+    }
+
+    private static String resourcesResponse() {
+        Runtime runtime = Runtime.getRuntime();
+        long used = runtime.totalMemory() - runtime.freeMemory();
+        long maximum = runtime.maxMemory();
+        String response = String.format(Locale.ROOT,
+                "JVM heap: %.1f MiB used of %.1f MiB maximum. Available processors: %d.",
+                used / 1_048_576.0, maximum / 1_048_576.0, runtime.availableProcessors());
+        var operatingSystem = ManagementFactory.getOperatingSystemMXBean();
+        if (operatingSystem instanceof com.sun.management.OperatingSystemMXBean host) {
+            double cpuLoad = host.getCpuLoad();
+            if (cpuLoad >= 0) {
+                response += String.format(Locale.ROOT, " Host CPU load: %.1f%%.", cpuLoad * 100);
+            }
+            long totalPhysicalMemory = host.getTotalMemorySize();
+            if (totalPhysicalMemory > 0) {
+                long freePhysicalMemory = host.getFreeMemorySize();
+                response += String.format(Locale.ROOT, " Physical memory: %.1f MiB used of %.1f MiB.",
+                        (totalPhysicalMemory - freePhysicalMemory) / 1_048_576.0,
+                        totalPhysicalMemory / 1_048_576.0);
+            }
+        }
+        return response;
     }
 }

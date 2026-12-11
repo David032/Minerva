@@ -3,6 +3,7 @@ package com.minerva.core;
 import com.minerva.utils.FileManager;
 import com.minerva.core.journiv.JournivService;
 import com.minerva.core.routines.RoutineRunner;
+import com.minerva.discord.DiscordService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ public class HeartbeatService {
     private final JournivService journivService;
     private final RoutineRunner routineRunner;
     private final HeartbeatMemoryStore heartbeatMemoryStore;
+    private final DiscordService discordService;
 
     /**
      * Creates a heartbeat service.
@@ -36,6 +38,7 @@ public class HeartbeatService {
      * @param journivService optional Journiv activity recorder
      * @param routineRunner executes one eligible managed routine
      * @param heartbeatMemoryStore persists local heartbeat history
+     * @param discordService optional Discord activity publisher
      */
     public HeartbeatService(
             AiActivityGate activityGate,
@@ -43,7 +46,8 @@ public class HeartbeatService {
             HeartbeatAssistant assistant,
             JournivService journivService,
             RoutineRunner routineRunner,
-            HeartbeatMemoryStore heartbeatMemoryStore
+            HeartbeatMemoryStore heartbeatMemoryStore,
+            DiscordService discordService
     ) {
         this.activityGate = activityGate;
         this.fileManager = fileManager;
@@ -51,6 +55,7 @@ public class HeartbeatService {
         this.journivService = journivService;
         this.routineRunner = routineRunner;
         this.heartbeatMemoryStore = heartbeatMemoryStore;
+        this.discordService = discordService;
     }
 
     /**
@@ -108,6 +113,7 @@ public class HeartbeatService {
             throw new IllegalStateException("Could not persist heartbeat history.", exception);
         }
         journivService.record("heartbeat", "", result);
+        discordService.postHeartbeatActivity(result);
         logger.info("Heartbeat run={} completed actions={} responseCharacters={} response={}", run.id(),
                 run.actionCount(), result == null ? 0 : result.length(), ActivityLogText.bounded(result));
     }
