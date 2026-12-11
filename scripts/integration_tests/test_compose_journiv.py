@@ -93,6 +93,33 @@ class ComposeConfigurationIntegrationTests(unittest.TestCase):
                     else:
                         self.assertEqual(set(), mapped_devices)
 
+    def test_on_device_leds_do_not_require_the_hmi_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            shutil.copy(ROOT / "compose.yaml", project / "compose.yaml")
+            (project / ".env").write_text("POSTGRES_PASSWORD=example-password\n", encoding="utf-8")
+
+            environment = {
+                key: value
+                for key, value in os.environ.items()
+                if key not in ("POSTGRES_PASSWORD", "HMI_BASE_URL") and not key.startswith("COMPOSE_")
+            }
+            result = subprocess.run(
+                ["docker", "compose", "-f", "compose.yaml", "config", "--format", "json"],
+                cwd=project,
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            compose = json.loads(result.stdout)
+            core = compose["services"]["core"]
+
+            self.assertNotIn("hmi", compose["services"])
+            self.assertNotIn("HMI_BASE_URL", core["environment"])
+            self.assertNotIn("hmi", core["depends_on"])
+            self.assertIn("networked-neopixel", compose["services"])
+
 
 if __name__ == "__main__":
     unittest.main()

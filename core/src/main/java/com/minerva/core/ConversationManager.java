@@ -1,6 +1,6 @@
 package com.minerva.core;
 
-import com.minerva.advisors.HmiAdvisor;
+import com.minerva.advisors.BraincraftHatAdvisor;
 import com.minerva.advisors.LoggerAdvisor;
 import com.minerva.discord.DiscordMessageTools;
 import com.minerva.api.personality.InterestMemoryStore;
@@ -102,6 +102,7 @@ public class ConversationManager {
     /// @param skillImportService service used to load and refresh imported skills.
     /// @param dateTimeTools date/time tools exposed to the assistant.
     /// @param bme280Tools environmental sensor tools exposed to the assistant.
+    /// @param braincraftHatAdvisor advisor for direct BrainCraft HAT LED control.
     /// @param reminderTools reminder tools exposed to the assistant.
     /// @param routineTools recurring routine tools exposed to the assistant.
     /// @param rssTools RSS tools exposed to the assistant.
@@ -118,6 +119,7 @@ public class ConversationManager {
             SkillImportService skillImportService,
             DateTimeTools dateTimeTools,
             Bme280Tools bme280Tools,
+            BraincraftHatAdvisor braincraftHatAdvisor,
             ReminderTools reminderTools,
             RoutineTools routineTools,
             RssTools rssTools,
@@ -156,13 +158,13 @@ public class ConversationManager {
                 sessionMemoryAdvisor,
                 longTermMemoryAdvisor,
                 new LoggerAdvisor(),
-                new HmiAdvisor()
+                braincraftHatAdvisor
         };
         // The heartbeat is stateless: it must not replay or persist conversation history.
         heartbeatAdvisors = new Advisor[] {
                 longTermMemoryAdvisor,
                 new LoggerAdvisor(),
-                new HmiAdvisor()
+                braincraftHatAdvisor
         };
         activeAdvisors = withToolSearch(activeAdvisors, toolSearchEnabled);
         heartbeatAdvisors = withToolSearch(heartbeatAdvisors, toolSearchEnabled);

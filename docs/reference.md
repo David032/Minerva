@@ -93,4 +93,4 @@ The Compose data volume is mounted at `/MinervaOS`. On first startup after upgra
 
 ## Related project
 
-[BraincraftHMI](https://github.com/David032/BraincraftHMI) is a simple server wrapper for Adafruit's Braincraft Hat. Minerva may integrate an advisor that outputs to the display; the HMI side can send data to Minerva.
+[BraincraftHMI](https://github.com/David032/BraincraftHMI) is a simple server wrapper for Adafruit's BrainCraft HAT. Minerva controls its Dotstar LEDs directly; display integration is deferred to [#171](https://github.com/David032/Minerva/issues/171).

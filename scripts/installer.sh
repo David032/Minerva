@@ -42,12 +42,32 @@ else
   exit 1
 fi
 
-for required_command in awk chmod mkdir mktemp mv rm; do
+for required_command in awk chmod cmp mkdir mktemp mv rm stat; do
   if ! command -v "$required_command" >/dev/null 2>&1; then
     echo "Error: $required_command is required to prepare the deployment files." >&2
     exit 1
   fi
 done
+
+readonly -a GPIO_DEVICES=("/dev/gpiochip0" "/dev/i2c-1" "/dev/spidev0.0")
+declare -a GPIO_DEVICE_GIDS=()
+for device in "${GPIO_DEVICES[@]}"; do
+  if ! device_info="$(LC_ALL=C stat -c '%F:%g' -- "$device" 2>/dev/null)"; then
+    echo "Error: required GPIO device $device is not available." >&2
+    echo "Enable the required GPIO, I2C and SPI interfaces on the Raspberry Pi, then re-run." >&2
+    exit 1
+  fi
+  device_type="${device_info%:*}"
+  device_gid="${device_info##*:}"
+  if [[ "$device_type" != "character special file" || ! "$device_gid" =~ ^[0-9]+$ ]]; then
+    echo "Error: $device is not a character device with a valid numeric group ID." >&2
+    exit 1
+  fi
+  GPIO_DEVICE_GIDS+=("$device_gid")
+done
+GPIO_GID="${GPIO_DEVICE_GIDS[0]}"
+I2C_GID="${GPIO_DEVICE_GIDS[1]}"
+SPI_GID="${GPIO_DEVICE_GIDS[2]}"
 
 mkdir -p -- "$TARGET_DIR"
 TARGET_DIR="$(cd -- "$TARGET_DIR" && pwd -P)"
@@ -148,8 +168,73 @@ if [[ ! -e "$ENV_PATH" && ! -L "$ENV_PATH" ]]; then
   echo "Created $ENV_PATH with a generated PostgreSQL password (permissions 600)."
 fi
 
-# Compose gives shell variables precedence over .env; never let a caller's password override the saved database credential.
-unset POSTGRES_PASSWORD || true
+update_gpio_group_ids() {
+  local env_tmp
+  env_tmp="$(mktemp "$TARGET_DIR/.env.XXXXXX")"
+  TEMP_FILES+=("$env_tmp")
+  if ! awk \
+    -v gpio_gid="$GPIO_GID" \
+    -v i2c_gid="$I2C_GID" \
+    -v spi_gid="$SPI_GID" '
+      function trim(value) {
+        sub(/^[[:space:]]+/, "", value)
+        sub(/[[:space:]]+$/, "", value)
+        return value
+      }
+      {
+        line = $0
+        key = line
+        sub(/^[[:space:]]*/, "", key)
+        sub(/[[:space:]]*=.*/, "", key)
+        if (key == "GPIO_GID" || key == "I2C_GID" || key == "SPI_GID") {
+          count[key]++
+          if (count[key] > 1) {
+            duplicate = key
+            next
+          }
+          value = line
+          sub(/^[^=]*=/, "", value)
+          value = trim(value)
+          if (value == "" || value == "\"\"" || value == sprintf("%c%c", 39, 39)) {
+            if (key == "GPIO_GID") print "GPIO_GID=" gpio_gid
+            else if (key == "I2C_GID") print "I2C_GID=" i2c_gid
+            else print "SPI_GID=" spi_gid
+          } else {
+            print line
+          }
+          next
+        }
+        print line
+      }
+      END {
+        if (duplicate != "") {
+          print "Error: duplicate " duplicate " entries in .env." > "/dev/stderr"
+          exit 1
+        }
+        if (!count["GPIO_GID"]) print "GPIO_GID=" gpio_gid
+        if (!count["I2C_GID"]) print "I2C_GID=" i2c_gid
+        if (!count["SPI_GID"]) print "SPI_GID=" spi_gid
+      }
+    ' "$ENV_PATH" > "$env_tmp"; then
+    echo "Error: could not safely update GPIO group IDs in $ENV_PATH." >&2
+    exit 1
+  fi
+  if cmp -s "$ENV_PATH" "$env_tmp"; then
+    return
+  fi
+  if [[ -L "$ENV_PATH" ]]; then
+    echo "Error: $ENV_PATH is a symlink and needs GPIO group IDs; set them in the target file manually." >&2
+    exit 1
+  fi
+  chmod 600 "$env_tmp"
+  mv -- "$env_tmp" "$ENV_PATH"
+  echo "Configured missing GPIO group IDs in $ENV_PATH (permissions 600)."
+}
+
+update_gpio_group_ids
+
+# Compose gives shell variables precedence over .env; use the saved credentials and detected device groups.
+unset POSTGRES_PASSWORD GPIO_GID I2C_GID SPI_GID || true
 compose -f "$PROD_FILE" config --quiet
 echo "Starting the production deployment..."
 compose -f "$PROD_FILE" up -d
