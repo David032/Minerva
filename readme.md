@@ -9,13 +9,24 @@ Minerva is an experimental, local AI assistant designed for the Raspberry Pi 5. 
 * Independent activity. Minerva will occasionally go off and do something of it's own accord. It can: look at things it finds interesting, catch-up on news or other feeds, research more about a new interest, try to understand it's user(i.e. you) better, or just browse the web for a bit
 
 ## Quickstart
-- Create a directory
+Install Docker. Then create a deployment directory & cd into it, before running either the installer, or grabbing the required files manually
+```sh
+mkdir minerva-deploy
+cd minerva-deploy
+```
+### Installer
+```sh
+wget https://raw.githubusercontent.com/David032/Minerva/refs/heads/dev/scripts/installer.sh
+bash installer.sh
+```
+The installer downloads the production Compose file and environment template, creates a private `.env` with a generated PostgreSQL password, and starts the deployment. Configure optional integrations in `.env`; see [Additional References](docs/reference.md).
+
+###  Manual
 - In that directory, run `wget https://raw.githubusercontent.com/David032/Minerva/refs/heads/dev/prod-compose.yaml` and 
 `wget https://raw.githubusercontent.com/David032/Minerva/refs/heads/dev/.env.example` to grab the latest production compose & example env file
 - Copy the example environment file and set a long, random PostgreSQL password: `cp .env.example .env`
 - Run `docker compose -f prod-compose.yaml up -d`
   - See [Additional References](docs/reference.md) for details on optional integrations
-
 
 ## Development Quickstart
 ### Requirements

@@ -1,80 +1,158 @@
 #!/usr/bin/env bash
-# Creates a deploy directory, downloads prod-compose.yaml and install script from the repo,
-# auto-generates a strong POSTGRES_PASSWORD, writes it to .env and db/password.txt (used by your compose secrets),
-# runs the install script (with sudo if necessary), then brings up the docker-compose stack.
+# Downloads the production Compose configuration and starts Minerva in the target directory.
 set -euo pipefail
 
-# Configurable: target directory and c
-TARGET_DIR="${1:-./minerva-deploy}"
-RAW_BASE="https://raw.githubusercontent.com/David032/Minerva"
-PROD_FILE="prod-compose.yaml"
-PROD_URL="${RAW_BASE}/refs/heads/master/${PROD_FILE}"
+readonly RAW_BASE="https://raw.githubusercontent.com/David032/Minerva/refs/heads/dev"
+readonly PROD_FILE="prod-compose.yaml"
+readonly ENV_EXAMPLE=".env.example"
 
-echo "Target directory: $TARGET_DIR"
-
-# Ensure curl exists
-if ! command -v curl >/dev/null 2>&1; then
-  echo "Error: curl is required but not installed. Install curl and re-run." >&2
-  exit 1
+if (($# > 1)); then
+  echo "Usage: $0 [target-directory]" >&2
+  exit 2
 fi
 
-# Create directory and download files
-mkdir -p "$TARGET_DIR"
-cd "$TARGET_DIR"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+TARGET_DIR="${1:-$SCRIPT_DIR}"
 
-echo "Downloading ${PROD_FILE} from ${PROD_URL}..."
-curl -fsSL "$PROD_URL" -o "$PROD_FILE" || { echo "Failed to download $PROD_FILE"; exit 1; }
-
-# Auto-generate a strong password (64 hex chars = 256 bits)
-if command -v openssl >/dev/null 2>&1; then
-  POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-else
-  # Fallback using /dev/urandom + od
-  POSTGRES_PASSWORD="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n' )"
-fi
-
-# Create .env with POSTGRES_PASSWORD
-cat > .env <<EOF
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-EOF
-chmod 600 .env
-echo ".env created with POSTGRES_PASSWORD (permissions 600)."
-
-# Ensure db/password.txt exists for Docker secrets (path referenced in prod-compose.yaml)
-mkdir -p db
-echo -n "${POSTGRES_PASSWORD}" > db/password.txt
-chmod 600 db/password.txt
-echo "Wrote db/password.txt (permissions 600) for Docker secret 'db-password'."
-
-# Print the generated password once for the operator to copy/store securely
-echo
-echo "Generated POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}"
-echo "Stored in: ${TARGET_DIR}/.env and ${TARGET_DIR}/db/password.txt (both permission 600)."
-echo
-
-# Start docker compose stack (attempt docker compose plugin first, fallback to docker-compose)
 if ! command -v docker >/dev/null 2>&1; then
-  echo "Error: Docker is not installed or not in PATH. Install Docker and re-run to bring up the stack." >&2
+  echo "Error: Docker is required. Install Docker Engine and start its service, then re-run." >&2
   exit 1
 fi
 
-COMPOSE_CMD=""
 if docker compose version >/dev/null 2>&1; then
-  COMPOSE_CMD="docker compose"
+  compose() { docker compose "$@"; }
 elif command -v docker-compose >/dev/null 2>&1; then
-  COMPOSE_CMD="docker-compose"
+  compose() { docker-compose "$@"; }
 else
-  echo "Error: docker compose plugin or docker-compose not found. Install a compose tool and re-run." >&2
+  echo "Error: Docker Compose (the 'docker compose' plugin or 'docker-compose') is required." >&2
   exit 1
 fi
 
-echo "Bringing up services with: $COMPOSE_CMD -f ${PWD}/${PROD_FILE} up -d"
-# Docker Compose automatically reads .env from current directory, so no extra args needed
-$COMPOSE_CMD -f "${PWD}/${PROD_FILE}" up -d
+if ! docker info >/dev/null 2>&1; then
+  echo "Error: Docker is not responding. Start Docker and ensure your account can access it." >&2
+  exit 1
+fi
 
-echo "Stack started. Showing compose ps:"
-$COMPOSE_CMD -f "${PWD}/${PROD_FILE}" ps
+if command -v curl >/dev/null 2>&1; then
+  download() { curl -fsSL "$1" -o "$2"; }
+elif command -v wget >/dev/null 2>&1; then
+  download() { wget -q "$1" -O "$2"; }
+else
+  echo "Error: curl or wget is required to download the production files." >&2
+  exit 1
+fi
 
-echo "All done. The files are in: ${TARGET_DIR}"
-echo "prod-compose: ${PWD}/${PROD_FILE}"
-echo "If you need to view logs: ${COMPOSE_CMD} -f ${PWD}/${PROD_FILE} logs -f"
+for required_command in awk chmod mkdir mktemp mv rm; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    echo "Error: $required_command is required to prepare the deployment files." >&2
+    exit 1
+  fi
+done
+
+mkdir -p -- "$TARGET_DIR"
+TARGET_DIR="$(cd -- "$TARGET_DIR" && pwd -P)"
+PROD_PATH="$TARGET_DIR/$PROD_FILE"
+ENV_PATH="$TARGET_DIR/.env"
+
+if [[ -e "$ENV_PATH" || -L "$ENV_PATH" ]]; then
+  if ! awk -F= '
+    $1 == "POSTGRES_PASSWORD" {
+      value = substr($0, index($0, "=") + 1)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+      if (value != "" && value != "\"\"" && value != "\047\047") found = 1
+    }
+    END { exit !found }
+  ' "$ENV_PATH"; then
+    echo "Error: $ENV_PATH already exists but has no non-empty POSTGRES_PASSWORD." >&2
+    echo "Set POSTGRES_PASSWORD in that file and re-run; the installer will not overwrite it." >&2
+    exit 1
+  fi
+elif ! command -v openssl >/dev/null 2>&1 && {
+  ! command -v od >/dev/null 2>&1 || ! command -v tr >/dev/null 2>&1;
+}; then
+  echo "Error: openssl, or both od and tr, are required to generate a secure PostgreSQL password." >&2
+  exit 1
+fi
+
+cd -- "$TARGET_DIR"
+umask 077
+TEMP_FILES=()
+cleanup() {
+  for file in "${TEMP_FILES[@]}"; do
+    rm -f -- "$file"
+  done
+}
+trap cleanup EXIT
+
+if [[ ! -e "$PROD_PATH" && ! -L "$PROD_PATH" ]]; then
+  compose_tmp="$(mktemp "$TARGET_DIR/.prod-compose.XXXXXX")"
+  TEMP_FILES+=("$compose_tmp")
+  echo "Downloading production Compose file..."
+  if ! download "$RAW_BASE/$PROD_FILE" "$compose_tmp"; then
+    echo "Error: failed to download $PROD_FILE." >&2
+    exit 1
+  fi
+  if [[ -e "$PROD_PATH" || -L "$PROD_PATH" ]]; then
+    echo "Error: $PROD_PATH appeared during installation; leaving it unchanged." >&2
+    exit 1
+  fi
+  mv -- "$compose_tmp" "$PROD_PATH"
+  chmod 644 "$PROD_PATH"
+fi
+
+if [[ ! -e "$ENV_PATH" && ! -L "$ENV_PATH" ]]; then
+  if command -v openssl >/dev/null 2>&1; then
+    if ! postgres_password="$(openssl rand -hex 32)"; then
+      echo "Error: could not generate a secure PostgreSQL password with openssl." >&2
+      exit 1
+    fi
+  else
+    if ! postgres_password="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"; then
+      echo "Error: could not generate a secure PostgreSQL password from /dev/urandom." >&2
+      exit 1
+    fi
+  fi
+  if [[ ! "$postgres_password" =~ ^[[:xdigit:]]{64}$ ]]; then
+    echo "Error: password generation did not return 32 random bytes." >&2
+    exit 1
+  fi
+
+  example_tmp="$(mktemp "$TARGET_DIR/.env-example.XXXXXX")"
+  env_tmp="$(mktemp "$TARGET_DIR/.env.XXXXXX")"
+  TEMP_FILES+=("$example_tmp" "$env_tmp")
+  echo "Downloading environment template..."
+  if ! download "$RAW_BASE/$ENV_EXAMPLE" "$example_tmp"; then
+    echo "Error: failed to download $ENV_EXAMPLE." >&2
+    exit 1
+  fi
+  if ! awk -v password="$postgres_password" '
+    BEGIN { count = 0 }
+    /^POSTGRES_PASSWORD=/ {
+      print "POSTGRES_PASSWORD=" password
+      count++
+      next
+    }
+    { print }
+    END { if (count != 1) exit 1 }
+  ' "$example_tmp" > "$env_tmp"; then
+    echo "Error: $ENV_EXAMPLE must contain exactly one POSTGRES_PASSWORD= entry." >&2
+    exit 1
+  fi
+  chmod 600 "$env_tmp"
+  if [[ -e "$ENV_PATH" || -L "$ENV_PATH" ]]; then
+    echo "Error: $ENV_PATH appeared during installation; leaving it unchanged." >&2
+    exit 1
+  fi
+  mv -- "$env_tmp" "$ENV_PATH"
+  unset postgres_password
+  echo "Created $ENV_PATH with a generated PostgreSQL password (permissions 600)."
+fi
+
+# Compose gives shell variables precedence over .env; never let a caller's password override the saved database credential.
+unset POSTGRES_PASSWORD || true
+compose -f "$PROD_FILE" config --quiet
+echo "Starting the production deployment..."
+compose -f "$PROD_FILE" up -d
+compose -f "$PROD_FILE" ps
+echo "Minerva is running. Deployment files: $TARGET_DIR"
+echo "Open http://localhost:8080; see https://github.com/David032/Minerva/blob/dev/docs/reference.md for optional integrations."
