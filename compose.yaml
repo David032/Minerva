@@ -30,6 +30,7 @@ services:
       JOURNIV_PASSWORD: ${JOURNIV_PASSWORD:-}
       TERMINAL_INPUT: False
       IS_PI_5: False
+      MINERVA_GPIO_ENABLED: "false"
       IO_KEY: ${IO_KEY:-}
       IO_USERNAME: ${IO_USERNAME:-}
       BRAVE_API_KEY: ${BRAVE_API_KEY:-}
@@ -38,7 +39,6 @@ services:
       DISCORD_ACTIVITY_CHANNEL_ID: ${DISCORD_ACTIVITY_CHANNEL_ID:-}
       MINERVA_TOOL_SEARCH_ENABLED: True
       SPRING_HTTP_CLIENTS_READ_TIMEOUT: 30m
-      HMI_BASE_URL: http://hmi:8010
       NEOPIXEL_BASE_URL: http://networked-neopixel:8020
     volumes:
       - core-tmp:/tmp
@@ -51,8 +51,6 @@ services:
       db:
         condition: service_healthy
       voice:
-        condition: service_healthy
-      hmi:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q 'UP'"]
@@ -110,22 +108,6 @@ services:
       - minerva-network
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
-      interval: 60s
-      timeout: 5s
-      retries: 10
-      start_period: 300s
-
-  hmi:
-    build:
-      context: ./stubs/on-device-advisor
-    image: minerva-hmi:local
-    restart: unless-stopped
-    ports:
-      - "8010:8010"
-    networks:
-      - minerva-network
-    healthcheck:
-      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/ping')" ]
       interval: 60s
       timeout: 5s
       retries: 10

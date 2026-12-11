@@ -25,7 +25,7 @@ COPY --from=build /workspace/target/*.jar /app/app.jar
 RUN mkdir -p /MinervaOS && chown -R app:app /app /MinervaOS
 USER app
 
-ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 --enable-native-access=ALL-UNNAMED"
 EXPOSE 8080
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

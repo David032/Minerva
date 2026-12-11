@@ -30,6 +30,8 @@
         <java.version>26</java.version>
         <spring-ai.version>2.1.0</spring-ai.version>
         <testcontainers.version>2.0.5</testcontainers.version>
+        <pi4j.drivers.version>1.2.0</pi4j.drivers.version>
+        <pi4j.version>4.0.2</pi4j.version>
     </properties>
     <dependencies>
         <dependency>
@@ -193,6 +195,21 @@
             <groupId>net.dv8tion</groupId>
             <artifactId>JDA</artifactId>
             <version>6.7.0</version> <!-- replace $version with the latest version -->
+        </dependency>
+        <dependency>
+            <groupId>com.pi4j</groupId>
+            <artifactId>pi4j-drivers</artifactId>
+            <version>${pi4j.drivers.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.pi4j</groupId>
+            <artifactId>pi4j-core</artifactId>
+            <version>${pi4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.pi4j</groupId>
+            <artifactId>pi4j-plugin-ffm</artifactId>
+            <version>${pi4j.version}</version>
         </dependency>
     </dependencies>
     <dependencyManagement>

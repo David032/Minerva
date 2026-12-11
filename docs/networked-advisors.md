@@ -5,37 +5,17 @@ permalink: /networked-advisors/
 ---
 
 # Advisors
-Minerva supports two types of networked advisors. On device advisors, which provide a nicer human-machine interface,
-and local network advisors which provide smaller remote hmi functions.
+Minerva supports direct on-device hardware and local-network advisors that provide remote HMI functions.
 
 ## On-device Advisors
-An on-device advisor is a HAT or similar hardware that allows for the end user to interact with Minerva in a more organic format.
+An on-device advisor is a HAT or similar hardware that allows the user to interact with Minerva in a more organic format.
 
-### On-device advisor spec
-* It MUST implement a screen capable of drawing graphics. i.e. not a character oled, or 16*2.
-* It MUST implement either a neopixel or dotstar array. A minimum length of 1 pixel, but more should be accounted for
-* It SHOULD implement a way to play audio.
-* It COULD support recording audio and sending it back to Minerva.
+The current on-device integration controls the BrainCraft HAT Dotstar LEDs directly through the in-process GPIO provider. All configured LEDs show dim blue while Minerva is processing a model call and turn off when the call completes. Missing hardware or a failed LED write does not interrupt the conversation.
 
-### Endpoints
-
-| Hardware        | Endpoint | Mandatory | Used For            | Notes                              |
-|-----------------|----------|-----------|---------------------|------------------------------------|
-| Screen          | /DISPLAY | ✅        | Displaying graphics |                                    |
-| Programable LED | /LEDS    | ✅        | Indicating activity | Covers both Neopixels and Dotstars |
-| Audio Output    | /Audio   |           | Playing sounds      |                                    |
-
-The on-device advisor stub exposes `GET /ping` as its health check. Its `POST /DISPLAY` and `POST /LEDS` endpoints accept the command as a raw `text/plain` request body, such as `THINKING`, `HEARTBEAT`, or `CLEAR`.
-
-
-### Devices
-Adafruit's Braincraft HAT is reference hardware.
-
-The project includes a stubbed on-device advisor in `stubs/on-device-advisor`, which is used in the dev compose file
+Screen support is not yet integrated and remains deferred to [#171](https://github.com/David032/Minerva/issues/171). On-device LED control does not use HTTP endpoints or a separate HMI container.
 
 ## Local Advisors
-A local advisor is a microcontroller that provides an aspect of HMI for Minerva. It does not provide the same level of 
-functionality as an on-device advisor.
+A local advisor is a microcontroller that provides an aspect of HMI for Minerva. It does not provide the same level of functionality as an on-device advisor.
 
 e.g. A neopixel for indicating when it's working, a screen showing recent media from the library, etc.
 
