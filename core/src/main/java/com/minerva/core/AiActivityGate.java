@@ -49,6 +49,23 @@ public class AiActivityGate {
     }
 
     /**
+     * Describes the current foreground or background AI activity.
+     *
+     * @return the active operation, or {@code idle} when no AI work is running
+     */
+    public String currentActivity() {
+        if (lock.isWriteLocked()) {
+            return "running a background heartbeat";
+        }
+        int activeConversations = lock.getReadLockCount();
+        if (activeConversations == 0) {
+            return "idle";
+        }
+        return "handling " + activeConversations + " active conversation"
+                + (activeConversations == 1 ? "" : "s");
+    }
+
+    /**
      * A foreground activity slot released with try-with-resources.
      */
     public static final class ConversationLease implements AutoCloseable {

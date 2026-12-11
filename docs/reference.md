@@ -15,6 +15,8 @@ Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`; the same value is pas
 | `IO_KEY`, `IO_USERNAME` | Optional Adafruit IO credentials. Set both to enable its feed tools. |
 | `BRAVE_API_KEY` | Optional key for Brave web and image search. Without a non-blank key those tools are not registered. |
 | `DISCORD_TOKEN` | Optional Discord bot token. |
+| `DISCORD_CHANNEL_ID` | Discord text channel where Minerva accepts messages and slash commands. |
+| `DISCORD_ACTIVITY_CHANNEL_ID` | Optional Discord text channel for heartbeat results and user-requested messages. |
 | `JOURNIV_URL`, `JOURNIV_EMAIL`, `JOURNIV_PASSWORD` | Optional Journiv connection settings. |
 
 ## Optional integrations
@@ -32,10 +34,10 @@ Set `BRAVE_API_KEY` in `.env` to register Brave web and image search tools. Leav
 To connect Minerva to a Discord server:
 
 1. Create an application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). On its Bot page, enable the privileged **Message Content Intent** and obtain the bot token.
-2. Use the application's OAuth2 URL generator to invite the bot with the `bot` scope and permission to view channels, read message history and send messages in the channels you want it to use.
-3. Set `DISCORD_TOKEN` in the Compose `.env` file and apply the configuration with `docker compose up -d core` (add `-f prod-compose.yaml` after `compose` for production).
+2. Use the application's OAuth2 URL generator to invite the bot with the `bot` and `applications.commands` scopes and permission to view channels, read message history and send messages in the channels you want it to use.
+3. Set `DISCORD_TOKEN` and `DISCORD_CHANNEL_ID` in the Compose `.env` file. Optionally set `DISCORD_ACTIVITY_CHANNEL_ID` to a separate text channel, then apply the configuration with `docker compose up -d core` (add `-f prod-compose.yaml` after `compose` for production).
 
-Leave `DISCORD_TOKEN` unset or blank to disable Discord. When enabled, Minerva responds to non-bot messages in channels it can access, not only messages that mention it. Limit the bot's channel access accordingly. Keep the token secret and reset it in the Developer Portal if it is exposed.
+Leave `DISCORD_TOKEN` unset or blank to disable Discord. Minerva ignores messages outside `DISCORD_CHANNEL_ID`; slash commands only run in that channel and otherwise return a private channel-use notice. Heartbeat activity and explicitly requested outbound messages are sent only when `DISCORD_ACTIVITY_CHANNEL_ID` is configured. Keep the token secret and reset it in the Developer Portal if it is exposed.
 
 ### Journiv
 
