@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Exposes Brave image search as a tool independent from Brave web search.
+ * Exposes Brave image search as a tool independent of Brave web search.
  */
 public class BraveImageSearchTools {
 
