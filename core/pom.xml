@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.minerva</groupId>
     <artifactId>Minerva</artifactId>
-    <version>0.6.0</version>
+    <version>0.6.0-SNAPSHOT</version>
     <name>Minerva</name>
     <description>Minerva</description>
     <url/>
