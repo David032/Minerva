@@ -22,6 +22,7 @@ RUN apt-get update \
     && groupadd --system --force gpio \
     && groupadd --system --force i2c \
     && groupadd --system --force dialout \
+    && groupadd --system --force spi \
     && useradd --system --uid 10001 --gid 10001 --groups gpio,i2c,dialout --create-home app
 
 

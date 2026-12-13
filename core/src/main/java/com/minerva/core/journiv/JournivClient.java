@@ -48,7 +48,7 @@ public class JournivClient {
     JournivClient(JournivSettings settings, JournivIdentityRepository identities, RestClient.Builder builder) {
         this.settings = settings;
         this.identities = identities;
-        this.client = builder.baseUrl(settings.url()).build();
+        this.client = builder.baseUrl(settings.url()).defaultHeader("Host", System.getenv("JOURNIV_URL")).build();
     }
 
     private static RestClient.Builder createBuilder() {
