@@ -21,16 +21,29 @@ RUN apt-get update \
     && groupadd --system --gid 10001 app \
     && groupadd --system --force gpio \
     && groupadd --system --force i2c \
-    && groupadd --system --force dialout \
     && groupadd --system --force spi \
-    && useradd --system --uid 10001 --gid 10001 --groups gpio,i2c,dialout,spi --create-home app
-
+    && groupadd --system --force dialout \
+    && useradd --system --uid 10001 --gid 10001 --groups gpio,i2c,spi,dialout --create-home app
 
 COPY --from=build /workspace/target/*-SNAPSHOT.jar /app/app.jar
-RUN mkdir -p /MinervaOS && chown -R app:app /app /MinervaOS
-USER app
+
+RUN cat <<'EOF' > /usr/local/bin/docker-entrypoint.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Sync container group GIDs to match the host character devices mapped into the container
+[ -e /dev/gpiochip0 ] && groupmod -o -g "$(stat -c '%g' /dev/gpiochip0)" gpio
+[ -e /dev/i2c-1 ]     && groupmod -o -g "$(stat -c '%g' /dev/i2c-1)" i2c
+[ -e /dev/spidev0.0 ] && groupmod -o -g "$(stat -c '%g' /dev/spidev0.0)" spi
+
+# Drop root privileges to 'app' (10001:10001) and load its updated supplementary groups
+exec setpriv --reuid=10001 --regid=10001 --init-groups java $JAVA_OPTS -jar /app/app.jar
+EOF
+RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
+    && mkdir -p /MinervaOS \
+    && chown -R app:app /app /MinervaOS
 
 ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 --enable-native-access=ALL-UNNAMED"
 EXPOSE 8080
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
