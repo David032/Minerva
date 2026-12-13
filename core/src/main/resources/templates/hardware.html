@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5f2">
+    <title>Hardware | Minerva</title>
+    <link rel="stylesheet" href="/personality.css">
+    <script src="/hardware.js" defer></script>
+</head>
+<body>
+<main class="page">
+    <header class="header">
+        <div>
+            <p class="eyebrow">MINERVA · HARDWARE</p>
+            <h1>Hardware configuration</h1>
+            <p class="intro">Choose the GPIO devices connected to this Minerva installation.</p>
+        </div>
+        <nav class="header-links">
+            <a href="/">Back to chat</a>
+        </nav>
+    </header>
+
+    <section class="card">
+        <h2>Connected devices</h2>
+        <p class="hint">Selections are saved locally and take effect after Minerva restarts. Availability reflects the current process.</p>
+        <form id="hardware-devices-form">
+            <label class="hardware-option">
+                <input type="checkbox" name="bme280Enabled" th:checked="${hardware.bme280Enabled}">
+                <span>
+                    <strong>BME280 environmental sensor</strong>
+                    <span class="hint" th:text="${hardware.bme280Available ? 'Available in this process' : 'Not available in this process'}"></span>
+                </span>
+            </label>
+            <label class="hardware-option">
+                <input type="checkbox" name="displayEnabled" th:checked="${hardware.displayEnabled}">
+                <span>
+                    <strong>BrainCraft HAT display</strong>
+                    <span class="hint" th:text="${hardware.displayAvailable ? 'Available in this process' : 'Not available in this process'}"></span>
+                </span>
+            </label>
+            <label class="hardware-option">
+                <input type="checkbox" name="dotstarEnabled" th:checked="${hardware.dotstarEnabled}">
+                <span>
+                    <strong>BrainCraft HAT Dotstar LEDs</strong>
+                    <span class="hint" th:text="${hardware.dotstarAvailable ? 'Available in this process' : 'Not available in this process'}"></span>
+                </span>
+            </label>
+            <button type="submit">Save device selections</button>
+        </form>
+        <p id="hardware-devices-status" class="notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
+        <h2>BrainCraft HAT backlight</h2>
+        <p class="hint">The backlight can be changed immediately when the display is available.</p>
+        <label class="hardware-option">
+            <input id="backlight-enabled" type="checkbox"
+                   th:checked="${hardware.backlightOn}" th:disabled="${!hardware.backlightAvailable}">
+            <span>
+                <strong>Backlight</strong>
+                <span id="backlight-availability" class="hint"
+                      th:text="${hardware.backlightAvailable ? 'Available in this process' : 'Unavailable; enable the display and restart Minerva'}"></span>
+            </span>
+        </label>
+        <p id="backlight-status" class="notice" role="status" aria-live="polite"></p>
+    </section>
+</main>
+</body>
+</html>

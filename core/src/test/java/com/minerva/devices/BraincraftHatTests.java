@@ -19,6 +19,7 @@ class BraincraftHatTests {
     void forwardsDisplayAndDotstarOperations() throws IOException {
         var displayCalls = new AtomicInteger();
         var dotstarCalls = new AtomicInteger();
+        var backlightOn = new java.util.concurrent.atomic.AtomicBoolean(true);
         var hat = new BraincraftHat(
                 Optional.of(new BraincraftHat.Display() {
                     @Override
@@ -38,6 +39,21 @@ class BraincraftHatTests {
                     @Override
                     public void flush() {
                         displayCalls.incrementAndGet();
+                    }
+
+                    @Override
+                    public boolean isBacklightAvailable() {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean isBacklightEnabled() {
+                        return backlightOn.get();
+                    }
+
+                    @Override
+                    public void setBacklightEnabled(boolean enabled) {
+                        backlightOn.set(enabled);
                     }
                 }),
                 Optional.of(new BraincraftHat.Dotstar() {
@@ -59,6 +75,10 @@ class BraincraftHatTests {
 
         assertTrue(hat.isDisplayAvailable());
         assertTrue(hat.areDotstarsAvailable());
+        assertTrue(hat.isBacklightAvailable());
+        assertTrue(hat.isBacklightEnabled());
+        hat.setBacklightEnabled(false);
+        assertFalse(hat.isBacklightEnabled());
         hat.clearDisplay(0xff000000);
         hat.setDisplayPixel(10, 20, 0xffff0000);
         hat.flushDisplay();

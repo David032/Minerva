@@ -53,7 +53,7 @@ class ComposeConfigurationIntegrationTests(unittest.TestCase):
                         core_environment = json.loads(result.stdout)["services"]["core"]["environment"]
                         self.assertEqual(values, {key: core_environment[key] for key in KEYS})
 
-    def test_gpio_hardware_is_enabled_only_in_production_compose(self):
+    def test_gpio_hardware_is_mapped_only_in_production_compose(self):
         examples = {
             "GPIO_GID": "997",
             "I2C_GID": "998",
@@ -61,7 +61,7 @@ class ComposeConfigurationIntegrationTests(unittest.TestCase):
             "POSTGRES_PASSWORD": "example-password",
         }
         expected_devices = {"/dev/gpiochip0", "/dev/i2c-1", "/dev/spidev0.0"}
-        for compose_name, expected_enabled in (("compose.yaml", "false"), ("prod-compose.yaml", "true")):
+        for compose_name, hardware_mapped in (("compose.yaml", False), ("prod-compose.yaml", True)):
             with self.subTest(compose=compose_name):
                 with tempfile.TemporaryDirectory() as directory:
                     project = Path(directory)
@@ -85,9 +85,9 @@ class ComposeConfigurationIntegrationTests(unittest.TestCase):
                         check=True,
                     )
                     core = json.loads(result.stdout)["services"]["core"]
-                    self.assertEqual(expected_enabled, core["environment"]["MINERVA_GPIO_ENABLED"])
+                    self.assertNotIn("MINERVA_GPIO_ENABLED", core["environment"])
                     mapped_devices = {device["target"] for device in core.get("devices", [])}
-                    if expected_enabled == "true":
+                    if hardware_mapped:
                         self.assertEqual(expected_devices, mapped_devices)
                         self.assertEqual(["997", "998", "999"], core["group_add"])
                     else:

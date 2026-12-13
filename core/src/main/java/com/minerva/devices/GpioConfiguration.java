@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.io.IOException;
+
 /**
  * Configures hardware-backed or unavailable GPIO devices from application settings.
  */
@@ -13,22 +15,25 @@ class GpioConfiguration {
     /**
      * Creates the configured Pi4J device provider.
      *
-     * @param enabled whether physical GPIO access is enabled
+     * @param hardwareConfigurationStore saved device selections and backlight state
      * @param i2cBus configured I2C bus
      * @param i2cAddress configured BME280 address in decimal or hexadecimal notation
      * @param displayHeight configured ST7789 display height
      * @param dotstarLedCount configured number of Dotstar LEDs
      * @return the shared hardware provider
+     * @throws IOException if the saved hardware configuration cannot be read
      */
     @Bean(destroyMethod = "close")
     GpioDeviceProvider gpioDeviceProvider(
-            @Value("${minerva.gpio.enabled:false}") boolean enabled,
+            HardwareConfigurationStore hardwareConfigurationStore,
             @Value("${minerva.gpio.i2c.bus:1}") int i2cBus,
             @Value("${minerva.gpio.i2c.address:0x76}") String i2cAddress,
             @Value("${minerva.braincraft.display.height:240}") int displayHeight,
             @Value("${minerva.braincraft.dotstar.led-count:3}") int dotstarLedCount
-    ) {
-        return new Pi4jGpioDeviceProvider(enabled, i2cBus, Integer.decode(i2cAddress),
+    ) throws IOException {
+        var settings = hardwareConfigurationStore.load();
+        return new Pi4jGpioDeviceProvider(settings.bme280Enabled(), settings.displayEnabled(),
+                settings.dotstarEnabled(), settings.backlightEnabled(), i2cBus, Integer.decode(i2cAddress),
                 displayHeight, dotstarLedCount);
     }
 
