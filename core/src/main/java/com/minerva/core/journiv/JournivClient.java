@@ -48,7 +48,7 @@ public class JournivClient {
     JournivClient(JournivSettings settings, JournivIdentityRepository identities, RestClient.Builder builder) {
         this.settings = settings;
         this.identities = identities;
-        this.client = builder.baseUrl(settings.url()).defaultHeader("Host", System.getenv("JOURNIV_URL")).build();
+        this.client = builder.baseUrl(settings.url()).build();
     }
 
     private static RestClient.Builder createBuilder() {
@@ -207,7 +207,7 @@ public class JournivClient {
         if (!registrationAttempted) {
             try {
                 client.post().uri("/api/v1/auth/register")
-                        .body(Map.of("email", settings.email(), "password", settings.password(), "name", "Minerva"))
+                        .body(Map.of("email", settings.email(), "password", settings.password(), "name", "Minerva")).contentType(MediaType.APPLICATION_JSON)
                         .retrieve().toBodilessEntity();
             } catch (RestClientResponseException exception) {
                 boolean alreadyRegistered = exception.getStatusCode().value() == 400
