@@ -2,7 +2,17 @@ package com.minerva.core;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.tool.ToolCallback;
+import java.io.IOException;
+import java.util.List;
+import java.util.Properties;
 import org.springframework.ai.tool.resolution.ToolCallbackResolver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,6 +32,33 @@ class HeartbeatRobustnessTests {
 
         assertEquals("WebSearch", callback.getToolDefinition().name());
         assertTrue(callback.call("{}").contains("not available"));
+    }
+
+    @Test
+    void toolCallingManagerReturnsExplanatoryResultForMissingToolWhenFallbackEnabled() {
+        var manager = DefaultToolCallingManager.builder()
+                .toolCallbackResolver(MissingToolFallbackResolver.withFallback(name -> null))
+                .resolutionFallbackEnabled(true)
+                .build();
+        var assistant = AssistantMessage.builder()
+                .toolCalls(List.of(new AssistantMessage.ToolCall("1", "function", "MemoryView", "{}")))
+                .build();
+        var response = new ChatResponse(List.of(new Generation(assistant)));
+
+        var result = manager.executeToolCalls(new Prompt("hello", ToolCallingChatOptions.builder().build()), response);
+
+        var toolResponse = (ToolResponseMessage) result.conversationHistory().getLast();
+        assertTrue(toolResponse.getResponses().getFirst().responseData().contains("not available"));
+    }
+
+    @Test
+    void applicationEnablesToolResolutionFallback() throws IOException {
+        var properties = new Properties();
+        try (var in = getClass().getResourceAsStream("/application.properties")) {
+            properties.load(in);
+        }
+
+        assertEquals("true", properties.getProperty("spring.ai.tools.resolution.fallback.enabled"));
     }
 
     @Test
