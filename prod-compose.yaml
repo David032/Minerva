@@ -10,7 +10,7 @@ services:
       - core-data:/MinervaOS
 
   core:
-    image: ghcr.io/david032/minerva:master
+    image: ghcr.io/david032/minerva:release
     restart: unless-stopped
     ports:
       - "8080:8080"
