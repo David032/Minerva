@@ -16,12 +16,12 @@ ENV PATH="/opt/java/openjdk/bin:${PATH}"
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes curl ffmpeg git gh \
+    && apt-get install --no-install-recommends --yes curl ffmpeg git gh libi2c-dev libgpiod-dev \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid 10001 --create-home app
 
-COPY --from=build /workspace/target/*.jar /app/app.jar
+COPY --from=build /workspace/target/*-SNAPSHOT.jar /app/app.jar
 RUN mkdir -p /MinervaOS && chown -R app:app /app /MinervaOS
 USER app
 

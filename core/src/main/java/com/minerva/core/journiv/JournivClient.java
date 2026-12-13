@@ -2,6 +2,7 @@ package com.minerva.core.journiv;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -82,7 +83,7 @@ public class JournivClient {
                     "logged_timezone", settings.zone().getId(),
                     "entry", Map.of("journal_id", id, "title", title, "content_delta", delta));
             authorised(access -> client.post().uri("/api/v1/moments")
-                    .headers(headers -> headers.setBearerAuth(access)).body(body)
+                    .headers(headers -> headers.setBearerAuth(access)).body(body).contentType(MediaType.APPLICATION_JSON)
                     .retrieve().toBodilessEntity());
             return;
         }
@@ -100,7 +101,7 @@ public class JournivClient {
         operations.add(new Op(text, null));
         var body = Map.of("content_delta", new Delta(operations), "expected_updated_at", entry.updated_at());
         authorised(access -> client.put().uri("/api/v1/entries/{id}", entry.id())
-                .headers(headers -> headers.setBearerAuth(access)).body(body)
+                .headers(headers -> headers.setBearerAuth(access)).body(body).contentType(MediaType.APPLICATION_JSON)
                 .retrieve().toBodilessEntity());
     }
 

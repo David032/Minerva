@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Clock;
@@ -106,7 +107,7 @@ public class JournivService {
     }
 
     private static String failureDescription(RuntimeException exception) {
-        if (exception instanceof JournivException) {
+        if (exception instanceof JournivException || exception instanceof ResourceAccessException) {
             return exception.getMessage();
         }
         if (exception instanceof RestClientResponseException responseException) {
