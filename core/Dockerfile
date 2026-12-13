@@ -19,7 +19,11 @@ RUN apt-get update \
     && apt-get install --no-install-recommends --yes curl ffmpeg git gh libi2c-dev libgpiod-dev \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 app \
-    && useradd --system --uid 10001 --gid 10001 --create-home app
+    && groupadd --system --force gpio \
+    && groupadd --system --force i2c \
+    && groupadd --system --force dialout \
+    && useradd --system --uid 10001 --gid 10001 --groups gpio,i2c,dialout --create-home app
+
 
 COPY --from=build /workspace/target/*-SNAPSHOT.jar /app/app.jar
 RUN mkdir -p /MinervaOS && chown -R app:app /app /MinervaOS

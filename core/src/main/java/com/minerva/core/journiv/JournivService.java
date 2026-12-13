@@ -103,6 +103,7 @@ public class JournivService {
             }
         } catch (RuntimeException exception) {
             logger.error("Journiv delivery failed; pending activity will be retried ({})", failureDescription(exception));
+            logger.error("Error message: {}", exception.getMessage());
         }
     }
 
