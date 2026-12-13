@@ -88,6 +88,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
+            type=raw,value=release,enable=${{ github.event_name == 'workflow_run' }}
             type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.event_name == 'workflow_run' }}
             type=raw,value=${{ steps.version.outputs.minor_tag }},enable=${{ github.event_name == 'workflow_run' }}
             type=raw,value=${{ steps.version.outputs.major_tag }},enable=${{ github.event_name == 'workflow_run' }}
