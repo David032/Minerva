@@ -6,6 +6,8 @@ import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.requests.restaction.interactions.ReplyCallbackAction;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.utils.NamedAttachmentProxy;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
@@ -39,7 +41,7 @@ class DiscordListenerTests {
         when(event.getChannel()).thenReturn(channel);
         when(channel.getId()).thenReturn("other-channel");
 
-        new DiscordListener("conversation-channel", new AiActivityGate(), mock(ConversationContentWorkflow.class)).onMessageReceived(event);
+        new DiscordListener("conversation-channel", new AiActivityGate(), mock(ConversationContentWorkflow.class), Runnable::run).onMessageReceived(event);
 
         verify(event, never()).getMessage();
         verify(channel, never()).sendMessage(org.mockito.ArgumentMatchers.any(MessageCreateData.class));
@@ -63,6 +65,65 @@ class DiscordListenerTests {
         var payload = DiscordService.messagePayload("@everyone <@123456789>");
 
         assertTrue(payload.getAllowedMentions().isEmpty());
+    }
+
+    @Test
+    void answersCommandsWhileAConversationIsStillRunning() throws Exception {
+        var workflow = mock(ConversationContentWorkflow.class);
+        var messageEvent = mock(MessageReceivedEvent.class);
+        var message = mock(Message.class);
+        var channel = mock(MessageChannelUnion.class);
+        var messageAction = mock(MessageCreateAction.class);
+        var commandEvent = mock(SlashCommandInteractionEvent.class);
+        var reply = mock(ReplyCallbackAction.class);
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(messageEvent.getAuthor()).thenReturn(mock(User.class));
+        when(messageEvent.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("conversation-channel");
+        when(messageEvent.getMessage()).thenReturn(message);
+        when(message.getContentRaw()).thenReturn("hello");
+        when(message.getAttachments()).thenReturn(List.of());
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(messageAction);
+        when(workflow.respond(anyString(), anyList(), anyList())).thenAnswer(invocation -> {
+            entered.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Timed out waiting for release");
+            return new ConversationContentWorkflow.Result("hello", List.of());
+        });
+        when(commandEvent.getChannel()).thenReturn(channel);
+        when(commandEvent.getName()).thenReturn("doing");
+        when(commandEvent.reply(anyString())).thenReturn(reply);
+        when(reply.setEphemeral(true)).thenReturn(reply);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var listener = new DiscordListener("conversation-channel", new AiActivityGate(), workflow, executor);
+            try {
+                listener.onMessageReceived(messageEvent);
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                listener.onSlashCommandInteraction(commandEvent);
+                verify(commandEvent).reply("Minerva is idle.");
+                verify(reply).setEphemeral(true);
+                verify(reply).queue();
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test
+    void rejectsCommandsOutsideTheConversationChannel() {
+        var event = mock(SlashCommandInteractionEvent.class);
+        var channel = mock(MessageChannelUnion.class);
+        var reply = mock(ReplyCallbackAction.class);
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("other-channel");
+        when(event.reply(anyString())).thenReturn(reply);
+        when(reply.setEphemeral(true)).thenReturn(reply);
+
+        new DiscordListener("conversation-channel", new AiActivityGate(), mock(ConversationContentWorkflow.class), Runnable::run)
+                .onSlashCommandInteraction(event);
+
+        verify(event).reply("Use Minerva's configured conversation channel for commands.");
+        verify(reply).queue();
     }
 
     @Test
@@ -100,7 +161,7 @@ class DiscordListenerTests {
         });
         when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
         try (var executor = Executors.newSingleThreadExecutor()) {
-            var task = executor.submit(() -> new DiscordListener("conversation-channel", new AiActivityGate(), workflow).onMessageReceived(event));
+            var task = executor.submit(() -> new DiscordListener("conversation-channel", new AiActivityGate(), workflow, Runnable::run).onMessageReceived(event));
             assertTrue(started.await(5, TimeUnit.SECONDS));
             verifyNoInteractions(workflow);
             download.complete(new ByteArrayInputStream(
@@ -137,7 +198,7 @@ class DiscordListenerTests {
         when(workflow.respond(anyString(), anyList(), anyList()))
                 .thenReturn(new ConversationContentWorkflow.Result("partial", List.of()));
         when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
-        new DiscordListener("conversation-channel", new AiActivityGate(), workflow).onMessageReceived(event);
+        new DiscordListener("conversation-channel", new AiActivityGate(), workflow, Runnable::run).onMessageReceived(event);
         verify(workflow).respond(eq(""), eq(List.of()), argThat(failures -> failures.size() == 2));
         assertEquals(initial, temporaryFiles());
         verify(action).queue();

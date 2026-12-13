@@ -2,9 +2,11 @@ package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
+import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
@@ -15,6 +17,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Handles channel-scoped Discord messages and commands using the shared conversation workflow. */
 public class DiscordListener extends ListenerAdapter {
@@ -22,6 +26,7 @@ public class DiscordListener extends ListenerAdapter {
     private final ConversationContentWorkflow workflow;
     private final String conversationChannelId;
     private final AiActivityGate activityGate;
+    private final Executor messageExecutor;
 
     /**
      * Creates a listener scoped to one conversation channel.
@@ -29,17 +34,57 @@ public class DiscordListener extends ListenerAdapter {
      * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
      * @param activityGate current AI activity state
      * @param workflow shared content workflow
+     * @param messageExecutor worker for potentially long-running conversation processing
      */
-    public DiscordListener(String conversationChannelId, AiActivityGate activityGate, ConversationContentWorkflow workflow) {
+    public DiscordListener(String conversationChannelId, AiActivityGate activityGate, ConversationContentWorkflow workflow,
+            Executor messageExecutor) {
         this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
         this.activityGate = activityGate;
         this.workflow = workflow;
+        this.messageExecutor = messageExecutor;
+    }
+
+    /**
+     * Registers global commands once Discord has supplied the bot's application identity.
+     *
+     * @param event Discord readiness event
+     */
+    @Override
+    public void onReady(ReadyEvent event) {
+        try {
+            event.getJDA().updateCommands()
+                    .addCommands(
+                            Commands.slash("status", "Show Minerva and device status"),
+                            Commands.slash("resources", "Show JVM resource usage"),
+                            Commands.slash("doing", "Show what Minerva is doing")
+                    )
+                    .queue(
+                            ignored -> logger.info("Discord slash commands registered."),
+                            error -> logger.error("Could not register Discord slash commands.", error)
+                    );
+        } catch (RuntimeException error) {
+            logger.error("Could not queue Discord slash command registration.", error);
+        }
     }
 
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
         if (event.getAuthor().isBot()) return;
         if (!isConversationChannel(event.getChannel().getId())) return;
+        try {
+            messageExecutor.execute(() -> {
+                try {
+                    processMessage(event);
+                } catch (RuntimeException error) {
+                    logger.error("Discord conversation processing failed", error);
+                }
+            });
+        } catch (RejectedExecutionException error) {
+            logger.warn("Discord conversation could not be queued", error);
+        }
+    }
+
+    private void processMessage(MessageReceivedEvent event) {
         var images = new ArrayList<ConversationContentWorkflow.Image>();
         var failures = new ArrayList<String>();
         var temporaryFiles = new ArrayList<java.nio.file.Path>();
