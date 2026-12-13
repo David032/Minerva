@@ -256,6 +256,15 @@ public class FileManager {
     }
 
     /**
+     * Gets the local hardware configuration path.
+     *
+     * @return path to {@code hardware-settings.json} in the memories directory
+     */
+    public Path getHardwareConfigurationPath() {
+        return memoriesPath.resolve("hardware-settings.json");
+    }
+
+    /**
      * Creates the application default heartbeat when personality and interest data are available.
      *
      * <p>An existing heartbeat file is never replaced.</p>

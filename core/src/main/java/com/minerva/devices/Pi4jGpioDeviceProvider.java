@@ -25,6 +25,10 @@ import java.util.Optional;
  */
 public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
     private static final Logger logger = LoggerFactory.getLogger(Pi4jGpioDeviceProvider.class);
+    private final boolean sensorEnabled;
+    private final boolean displayEnabled;
+    private final boolean dotstarEnabled;
+    private final boolean backlightEnabled;
     private final int i2cBus;
     private final int i2cAddress;
     private final int displayHeight;
@@ -51,6 +55,31 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
             int displayHeight,
             int dotstarLedCount
     ) {
+        this(enabled, enabled, enabled, true, i2cBus, i2cAddress, displayHeight, dotstarLedCount);
+    }
+
+    /**
+     * Creates a GPIO provider with individually selected devices.
+     *
+     * @param sensorEnabled whether to initialise the BME280 sensor
+     * @param displayEnabled whether to initialise the BrainCraft HAT display
+     * @param dotstarEnabled whether to initialise the BrainCraft HAT Dotstar strip
+     * @param backlightEnabled whether the display backlight should start on
+     * @param i2cBus I2C bus number
+     * @param i2cAddress BME280 I2C address
+     * @param displayHeight ST7789 panel height in pixels
+     * @param dotstarLedCount number of HAT Dotstar LEDs
+     */
+    public Pi4jGpioDeviceProvider(
+            boolean sensorEnabled,
+            boolean displayEnabled,
+            boolean dotstarEnabled,
+            boolean backlightEnabled,
+            int i2cBus,
+            int i2cAddress,
+            int displayHeight,
+            int dotstarLedCount
+    ) {
         if (i2cBus < 0) {
             throw new IllegalArgumentException("I2C bus number must not be negative.");
         }
@@ -63,18 +92,22 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
         if (dotstarLedCount < 1) {
             throw new IllegalArgumentException("Dotstar LED count must be positive.");
         }
+        this.sensorEnabled = sensorEnabled;
+        this.displayEnabled = displayEnabled;
+        this.dotstarEnabled = dotstarEnabled;
+        this.backlightEnabled = backlightEnabled;
         this.i2cBus = i2cBus;
         this.i2cAddress = i2cAddress;
         this.displayHeight = displayHeight;
         this.dotstarLedCount = dotstarLedCount;
-        if (enabled) {
+        if (sensorEnabled || displayEnabled || dotstarEnabled) {
             try {
                 context = Pi4J.newAutoContext();
             } catch (RuntimeException exception) {
-                logger.error("GPIO is enabled but Pi4J could not initialise the hardware context.", exception);
+                logger.error("GPIO devices are enabled but Pi4J could not initialise the hardware context.", exception);
             }
         } else {
-            logger.info("GPIO hardware is disabled; sensor and BrainCraft HAT devices will be unavailable.");
+            logger.info("GPIO devices are disabled; the sensor and BrainCraft HAT peripherals will be unavailable.");
         }
     }
 
@@ -112,7 +145,7 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
     }
 
     private Optional<EnvironmentalSensor> initialiseSensor() {
-        if (context == null) {
+        if (!sensorEnabled || context == null) {
             return Optional.empty();
         }
         I2C i2c = null;
@@ -147,7 +180,7 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
     }
 
     private Optional<BraincraftHat.Display> initialiseDisplay() {
-        if (context == null) {
+        if (!displayEnabled || context == null) {
             return Optional.empty();
         }
         Spi spi = null;
@@ -163,11 +196,12 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
                     .mode(SpiMode.MODE_0)
                     .build());
             dataCommand = createOutput("braincraft-st7789-dc", 25, DigitalState.LOW, false);
-            backlight = createOutput("braincraft-st7789-backlight", 26, DigitalState.HIGH, true);
+            backlight = createOutput("braincraft-st7789-backlight", 26,
+                    backlightEnabled ? DigitalState.HIGH : DigitalState.LOW, true);
             graphics = new GraphicsDisplay(
                     new St7789Driver(spi, dataCommand, displayHeight, PixelFormat.RGB_565));
             resources.add(graphics::close);
-            return Optional.of(new Pi4jDisplay(graphics));
+            return Optional.of(new Pi4jDisplay(graphics, backlight, backlightEnabled));
         } catch (RuntimeException exception) {
             if (graphics != null) {
                 try {
@@ -186,7 +220,7 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
     }
 
     private Optional<BraincraftHat.Dotstar> initialiseDotstar() {
-        if (context == null) {
+        if (!dotstarEnabled || context == null) {
             return Optional.empty();
         }
         DigitalOutput data = null;
@@ -251,7 +285,17 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
         }
     }
 
-    private record Pi4jDisplay(GraphicsDisplay graphics) implements BraincraftHat.Display {
+    private static final class Pi4jDisplay implements BraincraftHat.Display {
+        private final GraphicsDisplay graphics;
+        private final DigitalOutput backlight;
+        private boolean backlightEnabled;
+
+        private Pi4jDisplay(GraphicsDisplay graphics, DigitalOutput backlight, boolean backlightEnabled) {
+            this.graphics = graphics;
+            this.backlight = backlight;
+            this.backlightEnabled = backlightEnabled;
+        }
+
         @Override
         public void clear(int argb) {
             for (int y = 0; y < graphics.getHeight(); y++) {
@@ -269,6 +313,26 @@ public class Pi4jGpioDeviceProvider implements GpioDeviceProvider {
         @Override
         public void flush() {
             graphics.flush();
+        }
+
+        @Override
+        public boolean isBacklightAvailable() {
+            return true;
+        }
+
+        @Override
+        public synchronized boolean isBacklightEnabled() {
+            return backlightEnabled;
+        }
+
+        @Override
+        public synchronized void setBacklightEnabled(boolean enabled) {
+            if (enabled) {
+                backlight.high();
+            } else {
+                backlight.low();
+            }
+            backlightEnabled = enabled;
         }
     }
 

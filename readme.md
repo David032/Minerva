@@ -7,6 +7,7 @@ Minerva is an experimental, local AI assistant designed for the Raspberry Pi 5. 
 * Personality customisation. Minerva's appearence, personality & speaking style change based on it's intrests.
 * Generates it's own 'About' page based on it's intrests & activity
 * Independent activity. Minerva will occasionally go off and do something of it's own accord. It can: look at things it finds interesting, catch-up on news or other feeds, research more about a new interest, try to understand it's user(i.e. you) better, or just browse the web for a bit
+* Hardware controls. Select connected GPIO devices and control the BrainCraft HAT backlight from the Hardware page
 
 ## Quickstart
 Install Docker. Then create a deployment directory & cd into it, before running either the installer, or grabbing the required files manually
@@ -58,6 +59,7 @@ docker compose up -d
 
 Open [http://localhost:8080](http://localhost:8080). Keep `.env` private; it is ignored by Git. The development stack builds the application and supporting services locally.
 Adafruit IO, Brave search, Discord and Journiv are optional integrations. Configure only the credentials for the integrations you want to use.
+Open [http://localhost:8080/hardware](http://localhost:8080/hardware) to select GPIO devices and toggle the BrainCraft HAT backlight. Device selections take effect after restarting Minerva; the backlight can be changed immediately when the display is available.
 
 ## Documentation
 

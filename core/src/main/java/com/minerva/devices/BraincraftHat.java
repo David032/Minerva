@@ -68,6 +68,33 @@ public class BraincraftHat {
     }
 
     /**
+     * Indicates whether the display backlight can be controlled.
+     *
+     * @return true when a controllable backlight is available
+     */
+    public boolean isBacklightAvailable() {
+        return display.filter(Display::isBacklightAvailable).isPresent();
+    }
+
+    /**
+     * Indicates whether the display backlight is on.
+     *
+     * @return true when the available backlight is on
+     */
+    public boolean isBacklightEnabled() {
+        return isBacklightAvailable() && display.orElseThrow().isBacklightEnabled();
+    }
+
+    /**
+     * Sets the BrainCraft HAT display backlight state.
+     *
+     * @param enabled true to turn the backlight on
+     */
+    public void setBacklightEnabled(boolean enabled) {
+        display().setBacklightEnabled(enabled);
+    }
+
+    /**
      * Sets the colour and brightness of one Dotstar LED.
      *
      * @param index zero-based LED index
@@ -121,6 +148,33 @@ public class BraincraftHat {
          * Transfers buffered pixels to the display.
          */
         void flush();
+
+        /**
+         * Indicates whether this display exposes a backlight control.
+         *
+         * @return true when the backlight is controllable
+         */
+        default boolean isBacklightAvailable() {
+            return false;
+        }
+
+        /**
+         * Indicates whether this display's backlight is on.
+         *
+         * @return true when the backlight is on
+         */
+        default boolean isBacklightEnabled() {
+            return false;
+        }
+
+        /**
+         * Sets this display's backlight state.
+         *
+         * @param enabled true to turn the backlight on
+         */
+        default void setBacklightEnabled(boolean enabled) {
+            throw new IllegalStateException("BrainCraft HAT backlight control is unavailable.");
+        }
     }
 
     /**
