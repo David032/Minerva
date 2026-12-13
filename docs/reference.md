@@ -39,6 +39,8 @@ To connect Minerva to a Discord server:
 
 Leave `DISCORD_TOKEN` unset or blank to disable Discord. Minerva ignores messages outside `DISCORD_CHANNEL_ID`; slash commands only run in that channel and otherwise return a private channel-use notice. Heartbeat activity and explicitly requested outbound messages are sent only when `DISCORD_ACTIVITY_CHANNEL_ID` is configured. Keep the token secret and reset it in the Developer Portal if it is exposed.
 
+Commands are registered globally after Discord reports that the bot is ready. Check the `core` logs for `Discord slash commands registered` or a registration error; Discord may take time to show global command changes. If commands are missing, check the bot was installed in the server with `applications.commands`, and check the server's integration settings and channel permissions allow members to use application commands. If heartbeat messages are missing, check the activity channel ID is a text channel visible to the bot and that it can send messages there, including channel-specific overrides. Check the logs for an unavailable channel or delivery error. Only non-blank successful heartbeat responses are sent: skipped or failed runs do not produce a Discord message. Discord delivery is best-effort and is not retried.
+
 ### Journiv
 
 To connect the optional Journiv integration:

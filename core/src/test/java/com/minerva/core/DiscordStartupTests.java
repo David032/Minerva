@@ -4,13 +4,18 @@ import com.minerva.discord.DiscordListener;
 import com.minerva.discord.DiscordService;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.events.session.ReadyEvent;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
+import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
+import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -20,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 @Tag("Unit")
 class DiscordStartupTests {
@@ -41,7 +47,7 @@ class DiscordStartupTests {
         var update = mock(CommandListUpdateAction.class);
         when(builder.enableIntents(GatewayIntent.MESSAGE_CONTENT)).thenReturn(builder);
         when(builder.build()).thenReturn(api);
-        when(api.updateCommands()).thenReturn(update);
+        when(builder.addEventListeners(any(DiscordListener.class))).thenReturn(builder);
         when(update.addCommands(any(CommandData[].class))).thenReturn(update);
 
         try (var builders = mockStatic(JDABuilder.class)) {
@@ -50,7 +56,13 @@ class DiscordStartupTests {
 
             builders.verify(() -> JDABuilder.createDefault("test-token"));
             verify(builder).enableIntents(GatewayIntent.MESSAGE_CONTENT);
-            verify(api).addEventListener(any(DiscordListener.class));
+            var listener = org.mockito.ArgumentCaptor.forClass(DiscordListener.class);
+            verify(builder).addEventListeners(listener.capture());
+            verify(api, org.mockito.Mockito.never()).updateCommands();
+            when(api.updateCommands()).thenReturn(update);
+            var event = mock(ReadyEvent.class);
+            when(event.getJDA()).thenReturn(api);
+            listener.getValue().onReady(event);
             verify(update).addCommands(any(CommandData[].class));
         }
     }
@@ -66,8 +78,49 @@ class DiscordStartupTests {
     }
 
     @Test
+    void postsHeartbeatToTheConfiguredActivityChannel() {
+        var builder = mock(JDABuilder.class);
+        var api = mock(JDA.class);
+        var channel = mock(TextChannel.class);
+        var action = mock(MessageCreateAction.class);
+        when(builder.enableIntents(GatewayIntent.MESSAGE_CONTENT)).thenReturn(builder);
+        when(builder.addEventListeners(any(DiscordListener.class))).thenReturn(builder);
+        when(builder.build()).thenReturn(api);
+        when(api.getTextChannelById("123")).thenReturn(channel);
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+        try (var builders = mockStatic(JDABuilder.class)) {
+            builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
+            var service = new DiscordService("test-token", "456", "123", new AiActivityGate(), mock(ConversationContentWorkflow.class));
+            service.start();
+
+            service.postHeartbeatActivity("Checked the status");
+
+            verify(channel).sendMessage(argThat((MessageCreateData data) ->
+                    data.getContent().equals("Heartbeat activity:\nChecked the status") && data.getAllowedMentions().isEmpty()));
+            verify(action).queue(any(), any());
+        }
+    }
+
+    @Test
+    void heartbeatDeliveryFailureDoesNotEscape() {
+        var builder = mock(JDABuilder.class);
+        var api = mock(JDA.class);
+        when(builder.enableIntents(GatewayIntent.MESSAGE_CONTENT)).thenReturn(builder);
+        when(builder.addEventListeners(any(DiscordListener.class))).thenReturn(builder);
+        when(builder.build()).thenReturn(api);
+        when(api.getTextChannelById("invalid")).thenThrow(new IllegalArgumentException("Invalid channel ID"));
+        try (var builders = mockStatic(JDABuilder.class)) {
+            builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
+            var service = new DiscordService("test-token", "456", "invalid", new AiActivityGate(), mock(ConversationContentWorkflow.class));
+            service.start();
+
+            assertDoesNotThrow(() -> service.postHeartbeatActivity("Checked the status"));
+        }
+    }
+
+    @Test
     void exposesStatusCommandResponses() {
-        var listener = new DiscordListener("conversation", new AiActivityGate(), mock(ConversationContentWorkflow.class));
+        var listener = new DiscordListener("conversation", new AiActivityGate(), mock(ConversationContentWorkflow.class), Runnable::run);
 
         assertTrue(listener.commandResponse("status").contains("Minerva is online"));
         assertTrue(listener.commandResponse("resources").contains("JVM heap"));
@@ -78,7 +131,7 @@ class DiscordStartupTests {
     @Test
     void reportsCurrentConversationActivity() {
         var gate = new AiActivityGate();
-        var listener = new DiscordListener("conversation", gate, mock(ConversationContentWorkflow.class));
+        var listener = new DiscordListener("conversation", gate, mock(ConversationContentWorkflow.class), Runnable::run);
 
         try (var ignored = gate.tryBeginConversation().orElseThrow()) {
             assertEquals("Minerva is handling 1 active conversation.", listener.commandResponse("doing"));

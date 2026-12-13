@@ -2,10 +2,10 @@ package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
+import jakarta.annotation.PreDestroy;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
-import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
@@ -18,6 +18,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Owns Minerva's optional Discord connection and its configured activity destination.
@@ -32,6 +34,8 @@ public class DiscordService {
     private final String activityChannelId;
     private final AiActivityGate activityGate;
     private final ConversationContentWorkflow workflow;
+    private final ExecutorService messageExecutor = Executors.newSingleThreadExecutor(
+            Thread.ofVirtual().name("discord-message-", 0).factory());
     private volatile JDA api;
 
     /**
@@ -69,20 +73,23 @@ public class DiscordService {
 
         JDA connection = JDABuilder.createDefault(token)
                 .enableIntents(GatewayIntent.MESSAGE_CONTENT)
+                .addEventListeners(new DiscordListener(conversationChannelId, activityGate, workflow, messageExecutor))
                 .build();
-        connection.addEventListener(new DiscordListener(conversationChannelId, activityGate, workflow));
-        connection.updateCommands()
-                .addCommands(
-                        Commands.slash("status", "Show Minerva and device status"),
-                        Commands.slash("resources", "Show JVM resource usage"),
-                        Commands.slash("doing", "Show what Minerva is doing")
-                )
-                .queue(
-                        ignored -> logger.info("Discord slash commands registered."),
-                        error -> logger.error("Could not register Discord slash commands.", error)
-                );
         api = connection;
-        logger.info("Discord integration started; conversation and activity channels are configured separately.");
+        logger.info("Discord connection started; waiting for Discord readiness.");
+        if (activityChannelId.isBlank()) {
+            logger.info("Discord heartbeat activity is disabled because no activity channel is configured.");
+        }
+    }
+
+    /** Stops the Discord connection and its message worker when the application shuts down. */
+    @PreDestroy
+    public void stop() {
+        JDA connection = api;
+        if (connection != null) {
+            connection.shutdown();
+        }
+        messageExecutor.shutdownNow();
     }
 
     /**
@@ -96,16 +103,20 @@ public class DiscordService {
         if (result == null || result.isBlank() || !isActivityMessagingEnabled()) {
             return;
         }
-        TextChannel channel = activityChannel();
-        if (channel == null) {
-            logger.warn("Heartbeat activity could not be posted because the Discord activity channel is unavailable.");
-            return;
-        }
-        for (String part : splitMessage("Heartbeat activity:\n" + result)) {
-            channel.sendMessage(messagePayload(part)).queue(
-                    ignored -> { },
-                    error -> logger.error("Could not post heartbeat activity to Discord.", error)
-            );
+        try {
+            TextChannel channel = activityChannel();
+            if (channel == null) {
+                logger.warn("Heartbeat activity could not be posted because the Discord activity channel is unavailable.");
+                return;
+            }
+            for (String part : splitMessage("Heartbeat activity:\n" + result)) {
+                channel.sendMessage(messagePayload(part)).queue(
+                        ignored -> { },
+                        error -> logger.error("Could not post heartbeat activity to Discord.", error)
+                );
+            }
+        } catch (RuntimeException error) {
+            logger.error("Could not queue heartbeat activity to Discord.", error);
         }
     }
 
