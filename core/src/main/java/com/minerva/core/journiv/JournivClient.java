@@ -1,12 +1,22 @@
 package com.minerva.core.journiv;
 
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.util.Timeout;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -14,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+
 
 /**
  * Journiv API client for a dedicated account and journal.
@@ -52,10 +63,25 @@ public class JournivClient {
     }
 
     private static RestClient.Builder createBuilder() {
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        var factory = new JdkClientHttpRequestFactory(http);
-        factory.setReadTimeout(Duration.ofSeconds(20));
-        return RestClient.builder().requestFactory(factory);
+        var connectionConfig = ConnectionConfig.custom()
+                .setConnectTimeout(Timeout.ofSeconds(5))
+                .build();
+
+        var connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .build();
+
+        var requestConfig = RequestConfig.custom()
+                .setResponseTimeout(Timeout.ofSeconds(20))
+                .build();
+
+        var httpClient = HttpClients.custom()
+                .setConnectionManager(connectionManager)
+                .setDefaultRequestConfig(requestConfig)
+                .build();
+
+        return RestClient.builder()
+                .requestFactory(new HttpComponentsClientHttpRequestFactory(httpClient));
     }
 
     /**
@@ -222,7 +248,7 @@ public class JournivClient {
     }
 
     private void login() {
-        Login response = requireBody(client.post().uri("/api/v1/auth/login")
+        Login response = requireBody(client.post().uri("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", settings.email(), "password", settings.password()))
                 .retrieve().body(Login.class));
         if (response.access_token() == null || response.access_token().isBlank()) {
