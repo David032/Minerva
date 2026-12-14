@@ -39,7 +39,8 @@ set -euo pipefail
 # Drop root privileges to 'app' (10001:10001) and load its updated supplementary groups
 exec setpriv --reuid=10001 --regid=10001 --init-groups java $JAVA_OPTS -jar /app/app.jar
 EOF
-RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+    && chmod 755 /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p /MinervaOS \
     && chown -R app:app /app /MinervaOS
 
