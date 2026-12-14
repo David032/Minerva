@@ -37,7 +37,7 @@ class BraincraftHatAdvisorTests {
         assertSame(response, advisor.adviseCall(request, chain));
 
         assertEquals(List.of(
-                List.of(new Pixel(12, 0, 64, 255), new Pixel(12, 0, 64, 255)),
+                List.of(new Pixel(6, 0, 64, 255), new Pixel(6, 0, 64, 255)),
                 List.of(new Pixel(0, 0, 0, 0), new Pixel(0, 0, 0, 0))
         ), dotstar.frames);
         verify(chain).nextCall(request);
@@ -55,7 +55,7 @@ class BraincraftHatAdvisorTests {
         assertSame(response, advisor.adviseCall(request, chain));
 
         assertEquals(List.of(
-                List.of(new Pixel(12, 0, 64, 255)),
+                List.of(new Pixel(6, 0, 64, 255)),
                 List.of(new Pixel(0, 0, 0, 0))
         ), dotstar.frames);
     }
@@ -101,7 +101,7 @@ class BraincraftHatAdvisorTests {
         assertThrows(IllegalStateException.class, () -> advisor.adviseCall(request, chain));
 
         assertEquals(List.of(
-                List.of(new Pixel(12, 0, 64, 255)),
+                List.of(new Pixel(6, 0, 64, 255)),
                 List.of(new Pixel(0, 0, 0, 0))
         ), dotstar.frames);
     }
