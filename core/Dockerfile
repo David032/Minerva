@@ -6,7 +6,13 @@ WORKDIR /workspace
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests dependency:go-offline
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package
+RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package \
+    && echo "Maven target artifacts:" \
+    && ls -la /workspace/target \
+    && set -- /workspace/target/Minerva-*.jar \
+    && [ "$#" -eq 1 ] \
+    && [ -f "$1" ] \
+    && cp "$1" /workspace/app.jar
 
 FROM eclipse-temurin:27-jre AS java-runtime
 
@@ -25,7 +31,8 @@ RUN apt-get update \
     && groupadd --system --force dialout \
     && useradd --system --uid 10001 --gid 10001 --groups gpio,i2c,spi,dialout --create-home app
 
-COPY --from=build /workspace/target/*-SNAPSHOT.jar /app/app.jar
+COPY --from=build /workspace/app.jar /app/app.jar
+RUN test -s /app/app.jar
 
 RUN cat <<'EOF' > /usr/local/bin/docker-entrypoint.sh
 #!/usr/bin/env bash

@@ -46,6 +46,18 @@ jobs:
 
           git checkout --detach "$RELEASE_SHA"
 
+      - name: Report image source revision and Maven version
+        run: |
+          set -euo pipefail
+          echo "Image source commit: $(git rev-parse HEAD)"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+          pom = ET.parse("core/pom.xml").getroot()
+          print(f"Maven project version: {pom.find('m:version', namespace).text}")
+          PY
+
       - name: Read release image version
         if: ${{ github.event_name == 'workflow_run' }}
         id: version
