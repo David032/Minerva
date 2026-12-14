@@ -16,7 +16,7 @@ import java.util.Objects;
  * Shows model-call activity directly on the BrainCraft HAT Dotstar LEDs.
  */
 public class BraincraftHatAdvisor implements BaseAdvisor {
-    private static final int ACTIVE_BRIGHTNESS = 12;
+    private static final int ACTIVE_BRIGHTNESS = 6;
     private static final int ACTIVE_RED = 0;
     private static final int ACTIVE_GREEN = 64;
     private static final int ACTIVE_BLUE = 255;

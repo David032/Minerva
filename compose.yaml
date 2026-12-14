@@ -51,6 +51,8 @@ services:
         condition: service_healthy
       voice:
         condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q 'UP'"]
       interval: 30s
@@ -127,6 +129,16 @@ services:
       timeout: 5s
       retries: 10
       start_period: 300s
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command: [ "pull", "${OLLAMA_MODEL:-gemma4:e2b}" ]
+    depends_on:
+      ollama:
+        condition: service_healthy
 
 volumes:
   core-tmp:
