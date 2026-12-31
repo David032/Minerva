@@ -22,6 +22,8 @@ HTML references to public images, GIFs and videos can be processed with size and
 
 Minerva stores interest tags and a separate personality prompt in its local data directory. The assistant can update validated palettes, layout, typography, speaking style and the selected SimpleVoice voice. Review or reset settings at `/personality`; available voices are shown from `GET /voices` through Minerva's `/api/voices` endpoint. Audio replies use the persisted voice selection. The generated `/about` biography reflects saved personality and interests, selected library media and recent local heartbeat activity; it refreshes when those sources change and can replace manual biography edits.
 
+Open `/generation-settings` to adjust the persisted Ollama top-k and top-p sampling values. Changes apply to the next foreground or heartbeat model request without restarting Minerva; the assistant can also make bounded changes and the page can restore the Ollama defaults.
+
 Imports start after they are saved. If the worker queue rejects a job, queued jobs are retried every 10 seconds by default; set `MINERVA_PERSONALITY_IMPORT_POLL_INTERVAL` to a positive number of milliseconds to change the delay. Queued and interrupted imports are recovered on startup. A busy worker, unavailable database or delayed scheduler can delay processing.
 
 Available palettes include Gothic, Cyberpunk, Futuristic, Occult, Grimdark, Dark, Forest, Ocean, Rose and Midnight.

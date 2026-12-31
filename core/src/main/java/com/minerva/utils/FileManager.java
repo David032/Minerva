@@ -265,6 +265,15 @@ public class FileManager {
     }
 
     /**
+     * Gets the local Ollama generation settings path.
+     *
+     * @return path to {@code generation-settings.json} in the memories directory
+     */
+    public Path getGenerationSettingsPath() {
+        return memoriesPath.resolve("generation-settings.json");
+    }
+
+    /**
      * Creates the application default heartbeat when personality and interest data are available.
      *
      * <p>An existing heartbeat file is never replaced.</p>
