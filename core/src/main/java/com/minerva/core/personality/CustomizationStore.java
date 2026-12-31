@@ -15,7 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Set;
 
 /**
- * Persists validated appearance, speaking-style, and About biography preferences.
+ * Persists validated appearance, speaking-style, proactive messaging, and About biography preferences.
  */
 @Component
 public class CustomizationStore {
@@ -94,7 +94,8 @@ public class CustomizationStore {
                 choice(speakingStyle, SPEAKING_STYLES, "speaking style"),
                 current.voice(),
                 current.biography(),
-                current.biographySourceDigest());
+                current.biographySourceDigest(),
+                current.proactiveMessagingEnabled());
         write(updated);
         return updated;
     }
@@ -122,7 +123,24 @@ public class CustomizationStore {
                 choice(speakingStyle, SPEAKING_STYLES, "speaking style"),
                 voiceChoice(voice),
                 current.biography(),
-                current.biographySourceDigest());
+                current.biographySourceDigest(),
+                current.proactiveMessagingEnabled());
+        write(updated);
+        return updated;
+    }
+
+    /**
+     * Saves the user's opt-in for heartbeat-initiated Discord messages.
+     *
+     * @param enabled whether proactive text and eligible voice messages are enabled
+     * @return the saved preferences
+     * @throws IOException if saved preferences cannot be read or written
+     */
+    public synchronized Preferences saveProactiveMessagingEnabled(boolean enabled) throws IOException {
+        Preferences current = load();
+        Preferences updated = new Preferences(current.palette(), current.layout(), current.typography(),
+                current.speakingStyle(), current.voice(), current.biography(), current.biographySourceDigest(),
+                enabled);
         write(updated);
         return updated;
     }
@@ -144,7 +162,7 @@ public class CustomizationStore {
         Preferences current = load();
         Preferences updated = new Preferences(
                 current.palette(), current.layout(), current.typography(), current.speakingStyle(), current.voice(),
-                biography.trim(), sourceDigest);
+                biography.trim(), sourceDigest, current.proactiveMessagingEnabled());
         write(updated);
         return updated;
     }
@@ -159,7 +177,8 @@ public class CustomizationStore {
         Preferences current = load();
         Preferences defaults = Preferences.defaults();
         Preferences updated = new Preferences(defaults.palette(), defaults.layout(), defaults.typography(),
-                defaults.speakingStyle(), defaults.voice(), current.biography(), current.biographySourceDigest());
+                defaults.speakingStyle(), defaults.voice(), current.biography(), current.biographySourceDigest(),
+                current.proactiveMessagingEnabled());
         write(updated);
         return updated;
     }
@@ -195,7 +214,7 @@ public class CustomizationStore {
                     choice(preferences.typography(), TYPOGRAPHIES, "typography"),
                     choice(preferences.speakingStyle(), SPEAKING_STYLES, "speaking style"),
                     preferences.voice() == null ? DEFAULT_VOICE : voiceChoice(preferences.voice()),
-                    biography, digest);
+                    biography, digest, preferences.proactiveMessagingEnabled());
         } catch (IllegalArgumentException e) {
             throw new IOException("Saved customization preferences are invalid.", e);
         }
@@ -242,6 +261,7 @@ public class CustomizationStore {
      * @param voice selected voice service identifier
      * @param biography generated or edited About text
      * @param biographySourceDigest source fingerprint used for automatic refresh
+     * @param proactiveMessagingEnabled whether heartbeat-initiated Discord messages are enabled
      */
     public record Preferences(
             String palette,
@@ -250,8 +270,27 @@ public class CustomizationStore {
             String speakingStyle,
             String voice,
             String biography,
-            String biographySourceDigest
+            String biographySourceDigest,
+            boolean proactiveMessagingEnabled
     ) {
+        /**
+         * Creates preferences from the previous persisted schema with proactive messaging disabled.
+         *
+         * @param palette validated colour palette
+         * @param layout validated content layout
+         * @param typography validated typeface
+         * @param speakingStyle validated conversation tone
+         * @param voice selected voice service identifier
+         * @param biography generated or edited About text
+         * @param biographySourceDigest source fingerprint used for automatic refresh
+         */
+        public Preferences(
+                String palette, String layout, String typography, String speakingStyle, String voice,
+                String biography, String biographySourceDigest
+        ) {
+            this(palette, layout, typography, speakingStyle, voice, biography, biographySourceDigest, false);
+        }
+
         /**
          * Creates preferences from the earlier persisted schema, applying the default voice.
          *
@@ -266,7 +305,7 @@ public class CustomizationStore {
                 String palette, String layout, String typography, String speakingStyle,
                 String biography, String biographySourceDigest
         ) {
-            this(palette, layout, typography, speakingStyle, DEFAULT_VOICE, biography, biographySourceDigest);
+            this(palette, layout, typography, speakingStyle, DEFAULT_VOICE, biography, biographySourceDigest, false);
         }
 
         /**
@@ -275,7 +314,7 @@ public class CustomizationStore {
          * @return supported default preferences with no biography
          */
         public static Preferences defaults() {
-            return new Preferences("forest", "comfortable", "system", "warm", DEFAULT_VOICE, "", "");
+            return new Preferences("forest", "comfortable", "system", "warm", DEFAULT_VOICE, "", "", false);
         }
     }
 }

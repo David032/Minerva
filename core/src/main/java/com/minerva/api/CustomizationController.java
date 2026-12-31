@@ -2,8 +2,12 @@ package com.minerva.api;
 
 import com.minerva.core.personality.CustomizationStore;
 import com.minerva.voice.VoiceService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 
@@ -36,7 +40,28 @@ public class CustomizationController {
     public AppearanceSettings settings() throws IOException {
         var preferences = store.load();
         return new AppearanceSettings(
-                preferences.palette(), preferences.layout(), preferences.typography(), preferences.voice());
+                preferences.palette(), preferences.layout(), preferences.typography(), preferences.voice(),
+                preferences.proactiveMessagingEnabled());
+    }
+
+    /**
+     * Persists the user's proactive Discord messaging preference immediately.
+     *
+     * @param request requested enabled state
+     * @return the current validated settings
+     * @throws ResponseStatusException if the enabled field is missing
+     * @throws IOException if the preference cannot be read or written
+     */
+    @PostMapping("/api/customization/proactive-messaging")
+    public AppearanceSettings saveProactiveMessaging(@RequestBody ProactiveMessagingRequest request)
+            throws IOException {
+        if (request == null || request.enabled() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An enabled value is required.");
+        }
+        var preferences = store.saveProactiveMessagingEnabled(request.enabled());
+        return new AppearanceSettings(
+                preferences.palette(), preferences.layout(), preferences.typography(), preferences.voice(),
+                preferences.proactiveMessagingEnabled());
     }
 
     /**
@@ -56,7 +81,18 @@ public class CustomizationController {
      * @param layout validated content layout
      * @param typography validated typeface
      * @param voice selected voice identifier
+     * @param proactiveMessagingEnabled whether heartbeat-initiated Discord messaging is enabled
      */
-    public record AppearanceSettings(String palette, String layout, String typography, String voice) {
+    public record AppearanceSettings(
+            String palette, String layout, String typography, String voice, boolean proactiveMessagingEnabled
+    ) {
+    }
+
+    /**
+     * Requested enabled state for heartbeat-initiated Discord messages.
+     *
+     * @param enabled true to enable text and eligible voice messages
+     */
+    public record ProactiveMessagingRequest(Boolean enabled) {
     }
 }

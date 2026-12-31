@@ -20,6 +20,7 @@ import java.time.Instant;
 @Service
 public class HeartbeatService {
     private static final Logger logger = LoggerFactory.getLogger(HeartbeatService.class);
+    private static final String VOICE_NOTE_PREFIX = "VOICE_NOTE:";
 
     private final AiActivityGate activityGate;
     private final FileManager fileManager;
@@ -104,6 +105,8 @@ public class HeartbeatService {
                     exception.getClass().getSimpleName());
             throw exception;
         }
+        HeartbeatResult heartbeatResult = parseHeartbeatResult(result);
+        result = heartbeatResult.message();
         try {
             heartbeatMemoryStore.append(Instant.now(), "SUCCEEDED", run.actionCount(),
                     result == null || result.isBlank() ? "<empty>" : result);
@@ -113,9 +116,19 @@ public class HeartbeatService {
             throw new IllegalStateException("Could not persist heartbeat history.", exception);
         }
         journivService.record("heartbeat", "", result);
-        discordService.postHeartbeatActivity(result);
+        discordService.postHeartbeatActivity(result, heartbeatResult.voiceNoteCandidate());
         logger.info("Heartbeat run={} completed actions={} responseCharacters={} response={}", run.id(),
                 run.actionCount(), result == null ? 0 : result.length(), ActivityLogText.bounded(result));
+    }
+
+    private static HeartbeatResult parseHeartbeatResult(String result) {
+        if (result != null && result.trim().startsWith(VOICE_NOTE_PREFIX)) {
+            return new HeartbeatResult(result.trim().substring(VOICE_NOTE_PREFIX.length()).trim(), true);
+        }
+        return new HeartbeatResult(result, false);
+    }
+
+    private record HeartbeatResult(String message, boolean voiceNoteCandidate) {
     }
 
     private void recordFailure(HeartbeatRun run, RuntimeException failure) {

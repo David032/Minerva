@@ -2,8 +2,11 @@ package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.unions.IThreadContainerUnion;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
@@ -31,6 +34,95 @@ import static org.mockito.Mockito.*;
 
 @Tag("Unit")
 class DiscordListenerTests {
+    @Test
+    void acceptsConversationThreadsAndRepliesInTheSameThread() {
+        var workflow = mock(ConversationContentWorkflow.class);
+        var event = mock(MessageReceivedEvent.class);
+        var message = mock(Message.class);
+        var author = mock(User.class);
+        var channel = mock(MessageChannelUnion.class);
+        var thread = mock(ThreadChannel.class);
+        var parent = mock(IThreadContainerUnion.class);
+        var action = mock(MessageCreateAction.class);
+        var activeThreadId = new AtomicReference<String>();
+        when(event.getAuthor()).thenReturn(author);
+        when(author.isBot()).thenReturn(false);
+        when(author.getId()).thenReturn("configured-user");
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("thread-1");
+        when(channel.getType()).thenReturn(ChannelType.GUILD_PUBLIC_THREAD);
+        when(channel.asThreadChannel()).thenReturn(thread);
+        when(thread.getParentChannel()).thenReturn(parent);
+        when(parent.getId()).thenReturn("conversation-channel");
+        when(event.getMessage()).thenReturn(message);
+        when(message.getContentRaw()).thenReturn("hello in thread");
+        when(message.getAttachments()).thenReturn(List.of());
+        when(workflow.respond(anyString(), anyList(), anyList()))
+                .thenReturn(new ConversationContentWorkflow.Result("thread answer", List.of()));
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+
+        new DiscordListener("conversation-channel", "configured-user", new AiActivityGate(), workflow,
+                Runnable::run, activeThreadId::set).onMessageReceived(event);
+
+        assertEquals("thread-1", activeThreadId.get());
+        verify(workflow).respond(eq("hello in thread"), anyList(), anyList());
+        verify(channel).sendMessage(argThat((MessageCreateData data) ->
+                data.getContent().equals("thread answer")));
+        verify(action).queue();
+    }
+
+    @Test
+    void ignoresThreadsOutsideTheConfiguredConversationParent() {
+        var event = mock(MessageReceivedEvent.class);
+        var author = mock(User.class);
+        var channel = mock(MessageChannelUnion.class);
+        var thread = mock(ThreadChannel.class);
+        var parent = mock(IThreadContainerUnion.class);
+        var workflow = mock(ConversationContentWorkflow.class);
+        when(event.getAuthor()).thenReturn(author);
+        when(author.isBot()).thenReturn(false);
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("unrelated-thread");
+        when(channel.getType()).thenReturn(ChannelType.GUILD_PUBLIC_THREAD);
+        when(channel.asThreadChannel()).thenReturn(thread);
+        when(thread.getParentChannel()).thenReturn(parent);
+        when(parent.getId()).thenReturn("another-channel");
+
+        new DiscordListener("conversation-channel", new AiActivityGate(), workflow, Runnable::run)
+                .onMessageReceived(event);
+
+        verifyNoInteractions(workflow);
+        verify(event, never()).getMessage();
+    }
+
+    @Test
+    void configuredUserActivityInTheParentUsesTheParentForFutureProactiveMessages() {
+        var event = mock(MessageReceivedEvent.class);
+        var message = mock(Message.class);
+        var author = mock(User.class);
+        var channel = mock(MessageChannelUnion.class);
+        var action = mock(MessageCreateAction.class);
+        var workflow = mock(ConversationContentWorkflow.class);
+        var activeThreadId = new AtomicReference<>("previous-thread");
+        when(event.getAuthor()).thenReturn(author);
+        when(author.isBot()).thenReturn(false);
+        when(author.getId()).thenReturn("configured-user");
+        when(event.getChannel()).thenReturn(channel);
+        when(channel.getId()).thenReturn("conversation-channel");
+        when(event.getMessage()).thenReturn(message);
+        when(message.getContentRaw()).thenReturn("back in the parent");
+        when(message.getAttachments()).thenReturn(List.of());
+        when(workflow.respond(anyString(), anyList(), anyList()))
+                .thenReturn(new ConversationContentWorkflow.Result("parent reply", List.of()));
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+
+        new DiscordListener("conversation-channel", "configured-user", new AiActivityGate(), workflow,
+                Runnable::run, activeThreadId::set).onMessageReceived(event);
+
+        assertNull(activeThreadId.get());
+        verify(channel).sendMessage(argThat((MessageCreateData data) -> data.getContent().equals("parent reply")));
+    }
+
     @Test
     void ignoresMessagesOutsideTheConfiguredConversationChannel() {
         var event = mock(MessageReceivedEvent.class);

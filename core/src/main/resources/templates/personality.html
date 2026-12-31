@@ -66,6 +66,12 @@
                 <option th:value="${customization.voice}" th:text="${customization.voice}" selected></option>
             </select>
             <p class="hint" id="voice-status" role="status">Loading available voices…</p>
+            <label for="proactive-messaging-enabled">Heartbeat messages on Discord</label>
+            <input id="proactive-messaging-enabled" type="checkbox"
+                   th:checked="${customization.proactiveMessagingEnabled}" disabled>
+            <p class="hint" id="proactive-messaging-status" role="status" aria-live="polite">
+                Loading saved Discord messaging preference…
+            </p>
             <div class="actions">
                 <button type="submit">Save settings</button>
                 <button class="secondary" type="submit" formaction="/personality/customization/reset">Reset settings</button>

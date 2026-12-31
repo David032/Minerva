@@ -4,6 +4,7 @@ const customizationOptions = {
     layout: new Set(["compact", "comfortable", "wide"]),
     typography: new Set(["system", "serif", "mono"])
 };
+let proactiveMessagingSavePending = false;
 
 async function applyMinervaCustomization() {
     try {
@@ -18,9 +19,74 @@ async function applyMinervaCustomization() {
             }
             document.body.dataset[name] = settings[name];
         }
+        const proactiveToggle = document.getElementById("proactive-messaging-enabled");
+        const proactiveStatus = document.getElementById("proactive-messaging-status");
+        if (proactiveToggle && !proactiveMessagingSavePending) {
+            if (typeof settings.proactiveMessagingEnabled !== "boolean") {
+                throw new Error("The customization endpoint did not return a proactive messaging state.");
+            }
+            proactiveToggle.checked = settings.proactiveMessagingEnabled;
+            proactiveToggle.dataset.savedEnabled = String(settings.proactiveMessagingEnabled);
+            proactiveToggle.disabled = false;
+            if (proactiveStatus && proactiveStatus.dataset.state !== "error") {
+                proactiveStatus.textContent = settings.proactiveMessagingEnabled
+                    ? "Heartbeat-initiated Discord messages are enabled."
+                    : "Heartbeat-initiated Discord messages are disabled.";
+            }
+        }
     } catch (error) {
+        const proactiveStatus = document.getElementById("proactive-messaging-status");
+        if (proactiveStatus) {
+            proactiveStatus.className = "notice error";
+            proactiveStatus.textContent = "Saved Discord messaging settings could not be loaded.";
+        }
         console.error("Could not apply Minerva's saved appearance settings", error);
     }
+}
+
+async function saveProactiveMessagingPreference(toggle, status) {
+    const previous = toggle.dataset.savedEnabled === "true";
+    proactiveMessagingSavePending = true;
+    toggle.disabled = true;
+    status.dataset.state = "";
+    status.className = "notice";
+    status.textContent = "Saving Discord messaging preference…";
+    try {
+        const response = await fetch("/api/customization/proactive-messaging", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({enabled: toggle.checked})
+        });
+        if (!response.ok) {
+            throw new Error(`Request failed (${response.status})`);
+        }
+        const saved = await response.json();
+        if (typeof saved.proactiveMessagingEnabled !== "boolean") {
+            throw new Error("The customization endpoint did not confirm the saved state.");
+        }
+        toggle.checked = saved.proactiveMessagingEnabled;
+        toggle.dataset.savedEnabled = String(saved.proactiveMessagingEnabled);
+        status.className = "notice success";
+        status.textContent = saved.proactiveMessagingEnabled
+            ? "Heartbeat-initiated Discord messages are enabled."
+            : "Heartbeat-initiated Discord messages are disabled.";
+    } catch (error) {
+        toggle.checked = previous;
+        status.className = "notice error";
+        status.dataset.state = "error";
+        status.textContent = "Could not save this preference. The previous setting is still in effect.";
+        console.error("Could not save Minerva's proactive Discord messaging preference", error);
+    } finally {
+        proactiveMessagingSavePending = false;
+        toggle.disabled = false;
+    }
+}
+
+const proactiveMessagingToggle = document.getElementById("proactive-messaging-enabled");
+const proactiveMessagingStatus = document.getElementById("proactive-messaging-status");
+if (proactiveMessagingToggle && proactiveMessagingStatus) {
+    proactiveMessagingToggle.addEventListener("change", () =>
+        saveProactiveMessagingPreference(proactiveMessagingToggle, proactiveMessagingStatus));
 }
 
 async function loadMinervaVoices() {

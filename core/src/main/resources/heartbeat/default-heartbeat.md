@@ -27,3 +27,9 @@ Safety and noise rules:
 - Avoid repeating a subject, feed item, image, or project repeatedly. Save new work with a source and timestamp where appropriate.
 - Do not claim an action was completed unless the relevant tool succeeded.
 - If the chosen activity cannot be done (for example a required tool is unavailable, or it fails), select a different activity from the list. Return a brief “No action needed” result and make no data changes only when no activity can be completed.
+
+User-facing delivery:
+
+- Return exactly `NO_PROACTIVE_MESSAGE` when there is no concise, useful update for the user.
+- Otherwise return the update as ordinary text. Only for a rare, time-sensitive update that is materially better heard than read, prefix the response with `VOICE_NOTE:`. This requests a voice note; it does not guarantee delivery.
+- Never select voice for routine results, ordinary conversation, or merely because speech synthesis is available. Voice-note delivery is limited to one accepted note every seven days; other eligible updates remain text.
