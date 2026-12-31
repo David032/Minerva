@@ -467,7 +467,7 @@ class DiscordStartupTests {
         var listener = new DiscordListener("conversation", gate, mock(ConversationContentWorkflow.class), Runnable::run);
 
         try (var ignored = gate.tryBeginConversation().orElseThrow()) {
-            assertEquals("Minerva is handling 1 active conversation.", listener.commandResponse("doing"));
+            assertEquals("The assistant is handling 1 active conversation.", listener.commandResponse("doing"));
         }
     }
 
