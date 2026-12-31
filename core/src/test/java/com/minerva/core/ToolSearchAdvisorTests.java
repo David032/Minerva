@@ -84,6 +84,26 @@ class ToolSearchAdvisorTests {
     }
 
     @Test
+    void searchDiscoversAndExecutesMemoryInsertByItsRegisteredName() {
+        var calls = new AtomicInteger();
+        ChatModel model = model(prompt -> switch (calls.getAndIncrement()) {
+            case 0 -> toolCall("toolSearchTool", "{\"query\":\"insert text into memory\"}");
+            case 1 -> {
+                assertTrue(toolNames(prompt).contains("MemoryInsert"));
+                yield toolCall("MemoryInsert", "{}");
+            }
+            default -> {
+                assertTrue(toolResults(prompt).contains("memory updated"));
+                yield text("Memory updated");
+            }
+        });
+
+        assertEquals("Memory updated", request(
+                client(model, true, new MemoryInsertTools()), "heartbeat"));
+        assertEquals(3, calls.get());
+    }
+
+    @Test
     void noMatchingToolDoesNotExposeOrExecuteOtherTools() {
         var calls = new AtomicInteger();
         ChatModel model = model(prompt -> {
@@ -199,6 +219,13 @@ class ToolSearchAdvisorTests {
         @Tool(description = "Get the clock time")
         public String clockTime() {
             return "noon";
+        }
+    }
+
+    static class MemoryInsertTools {
+        @Tool(name = "MemoryInsert", description = "Insert text into an existing memory")
+        public String insert() {
+            return "memory updated";
         }
     }
 }
