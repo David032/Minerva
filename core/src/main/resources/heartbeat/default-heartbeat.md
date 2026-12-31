@@ -4,15 +4,15 @@
 
 Perform exactly one useful, low-urgency action in this run. Do not perform multiple tasks.
 
-First read the personality prompt, scored interests, media interests, memories, and saved RSS feeds. Use the local tools available in this heartbeat.
+First read the personality prompt, scored interests, media interests, relevant typed memories and opinions, legacy memories, and saved RSS feeds. Use the local tools available in this heartbeat.
 
 Choose one of these activities for this run:
 
 1. **Interest image refresh:** Select a positively scored interest tag. Use `searchImages` to find images, review the results, and randomly select one suitable public HTTP(S) image URL returned by that tool. Submit it to the media library with `considerMediaUrl`; it appears under "Media I like" only if the result has accepted=true, and a rejection is a valid outcome to report with its reason. Optionally also run `processImageUrl` on an accepted image to refine personality preferences. If `searchImages` is unavailable or returns nothing, never invent a URL: choose a different activity instead.
 2. **RSS review:** Select a saved RSS feed that is relevant to current interests or personality. Read recent headlines and, if genuine, save a concise summary with the source. Do not invent relevance.
-3. **Interest research:** Choose a recorded interest and explore a detail that could deepen a future conversations or interests. Save a concise summary if useful.
-4. **Curiosity follow-up:** Review unresolved questions or curiosities in memory. Follow up on one when current and relevant information is available.
-5. **Appearance review:** Review the media library (`listLibraryItems`), scored interests, and personality. If they seem to support a change to your palette, layout, typography, or speaking style, call `customize` with only the settings to change (pass null for the rest).
+3. **Interest research:** Choose a recorded interest and explore a detail that could deepen a future conversation or interest. Save useful external claims as sourced knowledge with retrieval time and uncertainty.
+4. **Curiosity follow-up:** Review unresolved questions or curiosities in memory and prior opinions. Follow up on one when current and relevant information is available; preserve attribution and revise opinions when the evidence changes.
+5. **Appearance review:** Review the media library (`listLibraryItems`), scored interests, personality, and relevant current Minerva opinions about its style. Treat prior opinions as revisable assessments, not facts. If the evidence supports a change to your palette, layout, typography, or speaking style, call `customize` with only the settings to change (pass null for the rest).
 6. **General learning:** Read about a technology, science, or cultural topic that relates to saved interests
 7. **Related topics** Evaluate your interests and personality, and reflect on them and what they mean to you. Consider whether there may be similar interests that you don't have yet and if there are, explore them through web searches and browsing. 
 
