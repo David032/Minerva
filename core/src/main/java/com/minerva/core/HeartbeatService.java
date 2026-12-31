@@ -15,7 +15,7 @@ import java.nio.file.NoSuchFileException;
 import java.time.Instant;
 
 /**
- * Loads and executes the user-configured heartbeat instructions when Minerva is idle.
+ * Loads and executes the user-configured heartbeat instructions when Resonant is idle.
  */
 @Service
 public class HeartbeatService {
@@ -25,7 +25,7 @@ public class HeartbeatService {
 
     private final AiActivityGate activityGate;
     private final FileManager fileManager;
-    private final HeartbeatAssistant assistant;
+    private final HeartbeatAssistant companion;
     private final JournivService journivService;
     private final RoutineRunner routineRunner;
     private final HeartbeatMemoryStore heartbeatMemoryStore;
@@ -35,8 +35,8 @@ public class HeartbeatService {
      * Creates a heartbeat service.
      *
      * @param activityGate gate shared with foreground AI requests
-     * @param fileManager Minerva local data paths
-     * @param assistant heartbeat-specific assistant operation
+     * @param fileManager Resonant local data paths
+     * @param companion heartbeat-specific companion operation
      * @param journivService optional Journiv activity recorder
      * @param routineRunner executes one eligible managed routine
      * @param heartbeatMemoryStore persists local heartbeat history
@@ -45,7 +45,7 @@ public class HeartbeatService {
     public HeartbeatService(
             AiActivityGate activityGate,
             FileManager fileManager,
-            HeartbeatAssistant assistant,
+            HeartbeatAssistant companion,
             JournivService journivService,
             RoutineRunner routineRunner,
             HeartbeatMemoryStore heartbeatMemoryStore,
@@ -53,7 +53,7 @@ public class HeartbeatService {
     ) {
         this.activityGate = activityGate;
         this.fileManager = fileManager;
-        this.assistant = assistant;
+        this.companion = companion;
         this.journivService = journivService;
         this.routineRunner = routineRunner;
         this.heartbeatMemoryStore = heartbeatMemoryStore;
@@ -99,7 +99,7 @@ public class HeartbeatService {
         logger.info("Heartbeat run={} started", run.id());
         String result;
         try {
-            result = assistant.run(instructions, run);
+            result = companion.run(instructions, run);
         } catch (RuntimeException exception) {
             recordFailure(run, exception);
             logger.error("Heartbeat run={} failed actions={} type={}", run.id(), run.actionCount(),

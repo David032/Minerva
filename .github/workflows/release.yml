@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: minerva-release
+  group: resonant-release
   cancel-in-progress: false
 
 jobs:

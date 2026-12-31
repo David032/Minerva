@@ -23,7 +23,7 @@ class MemoryRecordPromptTests {
         assertTrue(prompt.contains("knowledge"));
         assertTrue(prompt.contains("user_memory"));
         assertTrue(prompt.contains("minerva_opinion"));
-        assertTrue(prompt.contains("Never combine the user's experience, the user's opinion, sourced facts, and Minerva's assessment into one memory."));
+        assertTrue(prompt.contains("Never combine the user's experience, the user's opinion, sourced facts, and the companion's assessment into one memory."));
         assertFalse(prompt.contains("Rewatching the TV show Legion"));
     }
 
@@ -31,7 +31,7 @@ class MemoryRecordPromptTests {
     void heartbeatReviewsMinervaOpinionsAsRevisableAssessments() throws IOException {
         String heartbeat = readResource("/heartbeat/default-heartbeat.md");
 
-        assertTrue(heartbeat.contains("current Minerva opinions"));
+        assertTrue(heartbeat.contains("current opinions"));
         assertTrue(heartbeat.contains("Treat prior opinions as revisable assessments, not facts."));
     }
 

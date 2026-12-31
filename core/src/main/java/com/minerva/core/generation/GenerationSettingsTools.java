@@ -7,14 +7,14 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 
 /**
- * Exposes bounded top-k and top-p self-adjustment to Minerva's assistant.
+ * Exposes bounded top-k and top-p self-adjustment to the companion.
  */
 @Component
 public class GenerationSettingsTools {
     private final GenerationSettingsStore store;
 
     /**
-     * Creates the assistant generation-settings tool.
+     * Creates the companion generation-settings tool.
      *
      * @param store persists validated Ollama sampling settings
      */
@@ -31,7 +31,7 @@ public class GenerationSettingsTools {
      * @throws IllegalArgumentException if neither value is supplied or a value is out of range
      * @throws IOException if settings cannot be read or persisted
      */
-    @Tool(description = "Adjust Minerva's Ollama generation settings when the user's preference or the task warrants it. "
+    @Tool(description = "Adjust Resonant's Ollama generation settings when the user's preference or the task warrants it. "
             + "topK is an integer from 1 to 1,000 and topP is a number from 0 to 1; each argument is optional, "
             + "but provide at least one. Lower values narrow token choices and may make responses more focused; "
             + "higher values permit more variety and unpredictability. These are tendencies, not guarantees. "

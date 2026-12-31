@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import java.io.IOException;
 
 /**
- * Displays and edits Minerva's generated About biography.
+ * Displays and edits the companion's generated About biography.
  */
 @Controller
 public class AboutController {
@@ -34,7 +34,7 @@ public class AboutController {
     }
 
     /**
-     * Displays Minerva's About page, refreshing its biography when its sources have changed.
+     * Displays the companion's About page, refreshing its biography when its sources have changed.
      *
      * @param model view model for the biography and supporting interests/activity/media
      * @return the About page template

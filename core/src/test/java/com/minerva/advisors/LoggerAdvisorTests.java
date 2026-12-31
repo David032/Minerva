@@ -58,12 +58,12 @@ class LoggerAdvisorTests {
                 new SystemMessage("private system prompt"),
                 new UserMessage("old message"),
                 new UserMessage("current message"))), Map.of("secret", "private context"));
-        var response = response("assistant reply");
+        var response = response("companion reply");
         var chain = mock(CallAdvisorChain.class);
         when(chain.nextCall(request)).thenReturn(response);
 
         assertSame(response, advisor.adviseCall(request, chain));
-        assertEquals(List.of("User message: current message", "Assistant response: assistant reply"), messages());
+        assertEquals(List.of("User message: current message", "Companion response: companion reply"), messages());
     }
 
     @Test
@@ -78,7 +78,7 @@ class LoggerAdvisorTests {
         var stream = advisor.adviseStream(request, chain);
         assertEquals(List.of(), messages());
         assertEquals(List.of(first, contextOnly, second), stream.collectList().block());
-        assertEquals(List.of("User message: hello", "Assistant response: hello"), messages());
+        assertEquals(List.of("User message: hello", "Companion response: hello"), messages());
     }
 
     @Test
@@ -101,7 +101,7 @@ class LoggerAdvisorTests {
         when(chain.nextStream(request)).thenReturn(Flux.just(first, second));
 
         assertEquals(List.of(first, second), advisor.adviseStream(request, chain).collectList().block());
-        assertEquals("Assistant response: " + "a".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS - 1)
+        assertEquals("Companion response: " + "a".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS - 1)
                 + "b [truncated]", messages().getLast());
     }
 
@@ -115,8 +115,8 @@ class LoggerAdvisorTests {
         advisor.adviseStream(request, chain).blockLast();
         advisor.adviseStream(request, chain).blockLast();
 
-        assertEquals("Assistant response: " + "a".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS), messages().get(1));
-        assertEquals("Assistant response: " + "b".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS) + " [truncated]",
+        assertEquals("Companion response: " + "a".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS), messages().get(1));
+        assertEquals("Companion response: " + "b".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS) + " [truncated]",
                 messages().getLast());
     }
 
@@ -130,7 +130,7 @@ class LoggerAdvisorTests {
 
         advisor.adviseStream(request, chain).blockLast();
 
-        assertEquals("Assistant response: " + "a".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS - 1)
+        assertEquals("Companion response: " + "a".repeat(LoggerAdvisor.MAX_STREAM_LOG_CHARS - 1)
                 + " [truncated]", messages().getLast());
     }
 
@@ -143,8 +143,8 @@ class LoggerAdvisorTests {
         stream.take(1).blockLast();
         stream.collectList().block();
         stream.collectList().block();
-        assertEquals(List.of("User message: hello", "User message: hello", "Assistant response: onetwo",
-                "User message: hello", "Assistant response: onetwo"), messages());
+        assertEquals(List.of("User message: hello", "User message: hello", "Companion response: onetwo",
+                "User message: hello", "Companion response: onetwo"), messages());
     }
 
     @Test

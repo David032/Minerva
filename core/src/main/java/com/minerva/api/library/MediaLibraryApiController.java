@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 /**
- * REST API for submitting candidates and managing Minerva's curated media library.
+ * REST API for submitting candidates and managing the companion's curated media library.
  */
 @RestController
 @RequestMapping("/api/library")
@@ -40,7 +40,7 @@ public class MediaLibraryApiController {
     }
 
     /**
-     * Considers one URL or uploaded file and persists it only if selected by Minerva.
+     * Considers one URL or uploaded file and persists it only if selected by the companion.
      *
      * @param url optional public media or document URL
      * @param file optional PDF, HTML, or image file

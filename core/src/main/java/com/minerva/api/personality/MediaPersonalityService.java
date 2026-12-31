@@ -383,7 +383,7 @@ public class MediaPersonalityService {
      * @return counts and the resulting personality prompt
      * @throws IOException if image retrieval or personality analysis fails
      */
-    @Tool(description = "Analyze a public image URL and conservatively update Minerva's saved personality preferences")
+    @Tool(description = "Analyse a public image URL and conservatively update the companion's saved personality preferences")
     public SubmissionResult processImageUrl(String imageUrl, String comment) throws IOException {
         return processImage(null, imageUrl, comment);
     }
@@ -533,7 +533,7 @@ public class MediaPersonalityService {
                     personalityPrompt, memoryStore.loadScoredInterests()));
         } catch (AiBusyException e) {
             throw new IOException(
-                    "The personality prompt was updated, but Minerva is busy and its long-term goals could not be refreshed.",
+                    "The personality prompt was updated, but Resonant is busy and the companion's long-term goals could not be refreshed.",
                     e);
         } catch (IllegalArgumentException | IllegalStateException | IOException e) {
             throw new IOException("The personality prompt was updated, but its long-term goals could not be refreshed.", e);

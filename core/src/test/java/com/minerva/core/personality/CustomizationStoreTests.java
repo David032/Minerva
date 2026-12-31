@@ -23,7 +23,7 @@ class CustomizationStoreTests {
     @Test
     void persistsOnlySupportedSettingsAndKeepsBiographyWhenReset() throws IOException {
         CustomizationStore store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
-        store.saveBiography("A thoughtful assistant.", "source-hash");
+        store.saveBiography("A thoughtful companion.", "source-hash");
 
         var saved = store.saveSettings("ocean", "wide", "serif", "formal");
         var withVoice = store.saveSettings("ocean", "wide", "serif", "formal", "en_uk_voice");
@@ -41,7 +41,7 @@ class CustomizationStoreTests {
         assertEquals("forest", reset.palette());
         assertEquals("comfortable", reset.layout());
         assertEquals(CustomizationStore.DEFAULT_VOICE, reset.voice());
-        assertEquals("A thoughtful assistant.", reset.biography());
+        assertEquals("A thoughtful companion.", reset.biography());
         assertEquals("source-hash", reset.biographySourceDigest());
         assertTrue(reset.proactiveMessagingEnabled());
     }

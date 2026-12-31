@@ -119,7 +119,8 @@ form.addEventListener("submit", async (event) => {
     resizeInput();
     sendButton.disabled = true;
     status.classList.remove("error");
-    status.textContent = "Minerva is thinking...";
+    const companionName = document.querySelector("[data-companion-name]")?.textContent || "????????";
+    status.textContent = `${companionName} is thinking…`;
 
     try {
         let response;
@@ -142,13 +143,13 @@ form.addEventListener("submit", async (event) => {
             throw new Error(detail || `Request failed (${response.status})`);
         }
 
-        addMessage(await response.text(), "assistant");
-        await window.applyMinervaCustomization?.();
+        addMessage(await response.text(), "companion");
+        await window.applyResonantCustomization?.();
         status.textContent = "";
     } catch (error) {
         status.classList.add("error");
         status.textContent = error instanceof TypeError
-            ? "Could not reach Minerva. Please try again."
+            ? `Could not reach ${companionName}. Please try again.`
             : error.message || "The message could not be sent.";
         console.error("Chat request failed", error);
     } finally {

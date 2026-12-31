@@ -1,6 +1,7 @@
 package com.minerva.advisors;
 
 import com.minerva.devices.BraincraftHat;
+import com.minerva.devices.IdentityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClientRequest;
@@ -16,12 +17,8 @@ import java.util.Objects;
  * Shows model-call activity directly on the BrainCraft HAT Dotstar LEDs.
  */
 public class BraincraftHatAdvisor implements BaseAdvisor {
-    private static final int ACTIVE_BRIGHTNESS = 6;
-    private static final int ACTIVE_RED = 0;
-    private static final int ACTIVE_GREEN = 64;
-    private static final int ACTIVE_BLUE = 255;
-
     private final BraincraftHat braincraftHat;
+    private final IdentityService identityService;
     private final int ledCount;
     private final Logger logger = LoggerFactory.getLogger(BraincraftHatAdvisor.class);
 
@@ -32,7 +29,19 @@ public class BraincraftHatAdvisor implements BaseAdvisor {
      * @param ledCount number of configured Dotstar LEDs
      */
     public BraincraftHatAdvisor(BraincraftHat braincraftHat, int ledCount) {
+        this(braincraftHat, null, ledCount);
+    }
+
+    /**
+     * Creates an advisor that restores the saved identity colour when a model call completes.
+     *
+     * @param braincraftHat facade for the HAT peripherals
+     * @param identityService applies saved colour and brightness
+     * @param ledCount number of configured Dotstar LEDs
+     */
+    public BraincraftHatAdvisor(BraincraftHat braincraftHat, IdentityService identityService, int ledCount) {
         this.braincraftHat = Objects.requireNonNull(braincraftHat, "braincraftHat");
+        this.identityService = identityService;
         if (ledCount < 1) {
             throw new IllegalArgumentException("The configured Dotstar LED count must be positive.");
         }
@@ -72,13 +81,15 @@ public class BraincraftHatAdvisor implements BaseAdvisor {
             return;
         }
 
-        int brightness = active ? ACTIVE_BRIGHTNESS : 0;
-        int red = active ? ACTIVE_RED : 0;
-        int green = active ? ACTIVE_GREEN : 0;
-        int blue = active ? ACTIVE_BLUE : 0;
+        if (identityService != null) {
+            identityService.setActivity(active);
+            return;
+        }
+
         try {
             for (int index = 0; index < ledCount; index++) {
-                braincraftHat.setDotstar(index, brightness, red, green, blue);
+                braincraftHat.setDotstar(index, active ? 6 : 0, active ? 0 : 0,
+                        active ? 64 : 0, active ? 255 : 0);
             }
             braincraftHat.showDotstars();
         } catch (IOException | RuntimeException exception) {

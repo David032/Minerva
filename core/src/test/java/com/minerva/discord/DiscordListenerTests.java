@@ -141,7 +141,7 @@ class DiscordListenerTests {
 
     @Test
     void splitsLongMessagesWithoutExceedingDiscordLimit() {
-        String message = "Minerva status update 🙂\n".repeat(200);
+        String message = "Resonant status update 🙂\n".repeat(200);
 
         var parts = DiscordService.splitMessage(message);
 
@@ -192,7 +192,7 @@ class DiscordListenerTests {
                 listener.onMessageReceived(messageEvent);
                 assertTrue(entered.await(5, TimeUnit.SECONDS));
                 listener.onSlashCommandInteraction(commandEvent);
-                verify(commandEvent).reply("Minerva is idle.");
+                verify(commandEvent).reply("The companion is idle.");
                 verify(reply).setEphemeral(true);
                 verify(reply).queue();
             } finally {
@@ -214,7 +214,7 @@ class DiscordListenerTests {
         new DiscordListener("conversation-channel", new AiActivityGate(), mock(ConversationContentWorkflow.class), Runnable::run)
                 .onSlashCommandInteraction(event);
 
-        verify(event).reply("Use Minerva's configured conversation channel for commands.");
+        verify(event).reply("Use Resonant's configured conversation channel for commands.");
         verify(reply).queue();
     }
 

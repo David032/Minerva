@@ -45,7 +45,7 @@
         }
 
         mediaSubmit.disabled = true;
-        showStatus(mediaStatus, "Minerva is considering the candidate…");
+        showStatus(mediaStatus, "The companion is considering the candidate…");
         try {
             const response = await fetch(mediaForm.action, {
                 method: "POST",

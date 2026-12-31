@@ -34,7 +34,7 @@ class HeartbeatServiceTests {
 
     private final AiActivityGate activityGate = new AiActivityGate();
     private final FileManager fileManager = mock(FileManager.class);
-    private final HeartbeatAssistant assistant = mock(HeartbeatAssistant.class);
+    private final HeartbeatAssistant companion = mock(HeartbeatAssistant.class);
     private final JournivService journivService = mock(JournivService.class);
     private final RoutineRunner routineRunner = mock(RoutineRunner.class);
     private final DiscordService discordService = mock(DiscordService.class);
@@ -46,7 +46,7 @@ class HeartbeatServiceTests {
         when(routineRunner.runOne()).thenReturn(true);
         heartbeatMemoryStore = new HeartbeatMemoryStore(temporaryDirectory.resolve("heartbeat-memories.json"));
         service = new HeartbeatService(
-                activityGate, fileManager, assistant, journivService, routineRunner, heartbeatMemoryStore,
+                activityGate, fileManager, companion, journivService, routineRunner, heartbeatMemoryStore,
                 discordService);
     }
 
@@ -60,7 +60,7 @@ class HeartbeatServiceTests {
             assertFalse(service.runIfIdle());
         }
 
-        verify(assistant, never()).run(eq("Check something"), any());
+        verify(companion, never()).run(eq("Check something"), any());
         verify(routineRunner, never()).runOne();
         verify(journivService, never()).record(
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
@@ -83,7 +83,7 @@ class HeartbeatServiceTests {
         Files.writeString(heartbeatFile, " \n ");
         assertTrue(service.runIfIdle());
 
-        verify(assistant, never()).run(org.mockito.ArgumentMatchers.anyString(), any());
+        verify(companion, never()).run(org.mockito.ArgumentMatchers.anyString(), any());
         verify(journivService, never()).record(
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString());
@@ -94,11 +94,11 @@ class HeartbeatServiceTests {
         Path heartbeatFile = temporaryDirectory.resolve("heartbeat.md");
         Files.writeString(heartbeatFile, "Check the latest system status");
         when(fileManager.getHeartbeatFilePath()).thenReturn(heartbeatFile);
-        when(assistant.run(eq("Check the latest system status"), any())).thenReturn("Checked the status");
+        when(companion.run(eq("Check the latest system status"), any())).thenReturn("Checked the status");
 
         assertTrue(service.runIfIdle());
 
-        verify(assistant).run(eq("Check the latest system status"), any());
+        verify(companion).run(eq("Check the latest system status"), any());
         verify(journivService).record("heartbeat", "", "Checked the status");
         verify(discordService).postHeartbeatActivity("Checked the status", HeartbeatActivityContext.INFORMATIONAL);
         var saved = heartbeatMemoryStore.loadRecent(1).getFirst();
@@ -113,7 +113,7 @@ class HeartbeatServiceTests {
         Path heartbeatFile = temporaryDirectory.resolve("heartbeat.md");
         Files.writeString(heartbeatFile, "Check something");
         when(fileManager.getHeartbeatFilePath()).thenReturn(heartbeatFile);
-        when(assistant.run(eq("Check something"), any())).thenReturn("PERSONAL: A useful update.");
+        when(companion.run(eq("Check something"), any())).thenReturn("PERSONAL: A useful update.");
 
         assertTrue(service.runIfIdle());
 
@@ -129,7 +129,7 @@ class HeartbeatServiceTests {
 
         assertTrue(service.runIfIdle());
 
-        verify(assistant, never()).run(org.mockito.ArgumentMatchers.anyString(), any());
+        verify(companion, never()).run(org.mockito.ArgumentMatchers.anyString(), any());
     }
 
     @Test
@@ -137,7 +137,7 @@ class HeartbeatServiceTests {
         Path heartbeatFile = temporaryDirectory.resolve("heartbeat.md");
         Files.writeString(heartbeatFile, "Check something");
         when(fileManager.getHeartbeatFilePath()).thenReturn(heartbeatFile);
-        when(assistant.run(eq("Check something"), any())).thenThrow(new IllegalStateException("private details"));
+        when(companion.run(eq("Check something"), any())).thenThrow(new IllegalStateException("private details"));
 
         assertThrows(IllegalStateException.class, service::runIfIdle);
         assertTrue(output.getOut().contains("failed actions=0 type=IllegalStateException"));
@@ -152,7 +152,7 @@ class HeartbeatServiceTests {
         Path heartbeatFile = temporaryDirectory.resolve("heartbeat.md");
         Files.writeString(heartbeatFile, "Check something");
         when(fileManager.getHeartbeatFilePath()).thenReturn(heartbeatFile);
-        when(assistant.run(eq("Check something"), any())).thenReturn("Activity recorded locally");
+        when(companion.run(eq("Check something"), any())).thenReturn("Activity recorded locally");
         when(journivService.enabled()).thenReturn(false);
 
         assertTrue(service.runIfIdle());
@@ -166,13 +166,13 @@ class HeartbeatServiceTests {
         Path heartbeatFile = temporaryDirectory.resolve("heartbeat.md");
         Files.writeString(heartbeatFile, "Check something");
         when(fileManager.getHeartbeatFilePath()).thenReturn(heartbeatFile);
-        when(assistant.run(eq("Check something"), any())).thenReturn("Activity recorded");
+        when(companion.run(eq("Check something"), any())).thenReturn("Activity recorded");
 
         Path blockingFile = temporaryDirectory.resolve("not-a-directory");
         Files.writeString(blockingFile, "block");
         var failingStore = new HeartbeatMemoryStore(blockingFile.resolve("heartbeat-memories.json"));
         var failingService = new HeartbeatService(
-                activityGate, fileManager, assistant, journivService, routineRunner, failingStore, discordService);
+                activityGate, fileManager, companion, journivService, routineRunner, failingStore, discordService);
 
         assertThrows(IllegalStateException.class, failingService::runIfIdle);
 

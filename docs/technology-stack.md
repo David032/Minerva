@@ -13,4 +13,4 @@ permalink: /technology-stack/
 | Packaging and local runtime | Docker and Docker Compose |
 | CI and publishing | GitHub Actions |
 
-Version details come from `core/pom.xml` and the Compose files. The default local setup runs the language model through Ollama; Minerva does not require a hosted model API key for the quickstart.
+Version details come from `core/pom.xml` and the Compose files. The default local setup runs the language model through Ollama; Resonant does not require a hosted model API key for the quickstart.

@@ -34,7 +34,7 @@ public class Routine {
     public UUID getId() { return id; }
     /** @return routine name */
     public String getName() { return name; }
-    /** @return instructions passed to the assistant */
+    /** @return instructions passed to the companion */
     public String getInstructions() { return instructions; }
     /** @return whether the routine can be selected */
     public boolean isEnabled() { return enabled; }

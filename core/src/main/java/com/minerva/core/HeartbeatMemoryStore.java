@@ -54,7 +54,7 @@ public class HeartbeatMemoryStore {
      * @param occurredAt time the heartbeat completed
      * @param status {@code SUCCEEDED} or {@code FAILED}
      * @param actionCount number of tool actions started during the heartbeat
-     * @param outcome bounded assistant result or failure type
+     * @param outcome bounded companion result or failure type
      * @throws IllegalArgumentException if the timestamp, status, action count, or outcome is invalid
      * @throws IOException if the history cannot be read or written
      */
@@ -142,7 +142,7 @@ public class HeartbeatMemoryStore {
      * @param occurredAt ISO-8601 completion timestamp
      * @param status {@code SUCCEEDED} or {@code FAILED}
      * @param actionCount number of tool actions started
-     * @param outcome bounded assistant result or failure type
+     * @param outcome bounded companion result or failure type
      */
     public record HeartbeatEntry(String occurredAt, String status, int actionCount, String outcome) {
     }

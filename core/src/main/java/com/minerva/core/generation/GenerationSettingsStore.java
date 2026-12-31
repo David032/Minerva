@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Persists validated Ollama sampling settings used by future assistant requests.
+ * Persists validated Ollama sampling settings used by future companion requests.
  */
 @Component
 public class GenerationSettingsStore {
@@ -28,7 +28,7 @@ public class GenerationSettingsStore {
     private final Path path;
 
     /**
-     * Creates the store at Minerva's local generation settings path.
+     * Creates the store at Resonant's local generation settings path.
      *
      * @param fileManager resolves the local settings path
      */

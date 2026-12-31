@@ -4,7 +4,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.stereotype.Component;
 
 /**
- * Gives Minerva a bounded tool for sending user-requested messages to Discord.
+ * Gives the companion a bounded tool for sending user-requested messages to Discord.
  */
 @Component
 public class DiscordMessageTools {
@@ -26,7 +26,7 @@ public class DiscordMessageTools {
      * @return delivery confirmation
      */
     @Tool(description = "Send a message to the configured Discord activity channel only when the user explicitly "
-            + "asks Minerva to notify or message them. This is visible to that channel's members; do not use it "
+            + "asks the companion to notify or message them. This is visible to that channel's members; do not use it "
             + "for ordinary conversation replies.")
     public String sendDiscordMessage(String message) {
         return discordService.sendMessageToActivityChannel(message);

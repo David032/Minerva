@@ -1,4 +1,5 @@
 :root {
+    --identity-color: #7C6FFF;
     color-scheme: light;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #242623;
@@ -47,7 +48,7 @@ body {
     height: 40px;
     place-items: center;
     color: #fff;
-    background: #405d4b;
+    background: var(--identity-color);
     border-radius: 13px;
     font-size: 19px;
     font-weight: 650;
@@ -83,7 +84,7 @@ body {
 }
 
 .chat-links a {
-    color: #405d4b;
+    color: var(--identity-color);
     text-decoration: none;
 }
 
@@ -219,7 +220,7 @@ body {
     border-bottom-right-radius: 5px;
 }
 
-.message.assistant {
+.message.companion {
     align-self: flex-start;
     background: #f1f2ee;
     border-bottom-left-radius: 5px;
@@ -522,7 +523,7 @@ body[data-palette] .composer button {
     background: var(--accent-colour);
 }
 
-body[data-palette] .message.assistant,
+body[data-palette] .message.companion,
 body[data-palette] .reminders button,
 body[data-palette] .composer .attach-button {
     color: var(--text-colour);

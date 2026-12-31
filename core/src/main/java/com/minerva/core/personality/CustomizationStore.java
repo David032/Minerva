@@ -32,7 +32,7 @@ public class CustomizationStore {
     private final Path path;
 
     /**
-     * Creates the store at Minerva's local customization path.
+     * Creates the store at Resonant's local customisation path.
      *
      * @param fileManager resolves the local preferences path
      */
@@ -197,7 +197,7 @@ public class CustomizationStore {
                 + "<preferred_speaking_style>" + style + "</preferred_speaking_style>\n\n"
                 + "# Self-customisation\n"
                 + "When durable personality and interest signals clearly support a change, you may use the "
-                + "customisation tool to update Minerva's supported appearance, speaking style, or voice. "
+                + "customisation tool to update supported appearance, speaking style, or voice. "
                 + "Mention meaningful changes to the user; never claim an update unless the tool succeeds.";
     }
 

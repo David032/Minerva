@@ -4,19 +4,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f5f2">
-    <title>Personality | Minerva</title>
+    <title>Identity and personality | Resonant</title>
     <link rel="stylesheet" href="/personality.css">
 </head>
 <body th:attr="data-palette=${customization.palette},data-layout=${customization.layout},data-typography=${customization.typography}">
 <main class="page">
     <header class="header">
         <div>
-            <p class="eyebrow">MINERVA · PERSONALIZATION</p>
-            <h1>Shape Minerva's personality</h1>
-            <p class="intro">Share a PDF, HTML page, or image so Minerva can learn from its content and your guidance.</p>
+            <p class="eyebrow">RESONANT · PERSONALISATION</p>
+            <h1>Identity and personality</h1>
+            <p class="intro">Shape the companion's identity and share media for it to learn from your guidance.</p>
         </div>
         <nav class="header-links">
-            <a href="/about">About Minerva</a>
+            <a href="/about">About the companion</a>
             <a href="/personality/interests">Manage interests</a>
             <a href="/">Back to chat</a>
         </nav>
@@ -26,8 +26,34 @@
     <p class="notice error" role="alert" th:if="${error}" th:text="${error}"></p>
 
     <section class="card">
+        <h2>Personal identity</h2>
+        <p class="hint">The companion chooses its own name only when its stable personality and interests support one. Current personal name: <strong data-companion-name>????????</strong>. Resonant is the software name, not the companion's personal name.</p>
+        <form id="identity-form">
+            <label for="identity-name">Personal name</label>
+            <input id="identity-name" name="name" type="text" maxlength="64" placeholder="????????" autocomplete="off">
+            <label for="identity-pronouns">Pronouns</label>
+            <select id="identity-pronouns" name="pronouns">
+                <option value="">Not set</option>
+                <option value="they/them">they/them</option>
+                <option value="he/him">he/him</option>
+                <option value="she/her">she/her</option>
+                <option value="custom">Custom</option>
+            </select>
+            <input id="identity-custom-pronouns" name="customPronouns" type="text" maxlength="32"
+                   placeholder="Custom pronouns" aria-label="Custom pronouns" hidden>
+            <label for="identity-colour">Identity colour</label>
+            <input id="identity-colour" name="colour" type="color" value="#7C6FFF">
+            <div class="actions">
+                <button type="submit">Save identity</button>
+                <button id="identity-reset" class="secondary" type="button">Reset identity</button>
+            </div>
+            <p id="identity-status" class="notice" role="status" aria-live="polite"></p>
+        </form>
+    </section>
+
+    <section class="card">
         <h2>Appearance and speaking style</h2>
-        <p class="hint">Minerva can make these bounded changes as its personality develops. Settings are saved locally and can be reset here.</p>
+        <p class="hint">The companion can make these bounded changes as its personality develops. Settings are saved locally and can be reset here.</p>
         <form action="/personality/customization" method="post">
             <label for="palette">Colour palette</label>
             <select id="palette" name="palette">
@@ -94,7 +120,7 @@
             <label for="guidance">Optional PDF or HTML guidance</label>
             <textarea id="guidance" name="guidance" rows="3" maxlength="2000"
                       placeholder="For example: You like this style, but dislike the busy colors."></textarea>
-            <p class="hint">There is no per-file 10 MB limit; the total upload request is limited to 1 GB. Choose a file or image link, not both. If you leave the image comment blank, Minerva will describe the image first. HTML scripts are not run; only eligible referenced media is fetched.</p>
+            <p class="hint">There is no per-file 10 MB limit; the total upload request is limited to 1 GB. Choose a file or image link, not both. If you leave the image comment blank, the companion will describe the image first. HTML scripts are not run; only eligible referenced media is fetched.</p>
             <button type="submit">Analyze and update personality</button>
         </form>
     </section>
@@ -108,7 +134,7 @@
             <label for="articleComment">What did you think about it?</label>
             <textarea id="articleComment" name="articleComment" rows="3" maxlength="2000"
                       placeholder="For example: I enjoyed its thoughtful approach to urban gardens."></textarea>
-            <p class="hint">Minerva reads public HTML articles only. Article text is treated as untrusted content; your comment guides the preference update.</p>
+            <p class="hint">The companion reads public HTML articles only. Article text is treated as untrusted content; your comment guides the preference update.</p>
             <button type="submit">Analyze article and update personality</button>
         </form>
     </section>
@@ -165,7 +191,7 @@
 
     <section class="card">
         <h2>Personality prompt</h2>
-        <p class="hint">This local prompt is separate from Minerva's base system instructions.</p>
+        <p class="hint">This local prompt is separate from Resonant's base system instructions.</p>
         <form action="/personality/prompt" method="post">
             <label class="visually-hidden" for="personalityPrompt">Personality prompt</label>
             <textarea id="personalityPrompt" name="personalityPrompt" rows="8" maxlength="10000"

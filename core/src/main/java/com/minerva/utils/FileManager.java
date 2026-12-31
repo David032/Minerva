@@ -23,7 +23,7 @@ import java.util.Locale;
 
 public class FileManager {
     final Logger logger = LoggerFactory.getLogger(FileManager.class);
-    private static final String HEARTBEAT_VERSION_MARKER = "<!-- minerva-heartbeat-version:2 -->";
+    private static final String HEARTBEAT_VERSION_MARKER = "<!-- minerva-heartbeat-version:3 -->";
     private static FileManager single_instance = null;
     private final Path minervaPath;
     private final Path uploadPath;
@@ -67,7 +67,7 @@ public class FileManager {
     }
 
     /// <summary>
-    /// Creates the necessary directories for the Minerva to function properly.
+    /// Creates the necessary directories for Resonant to function properly.
     /// </summary>
     public void CreateDirectories() {
         createDirectories(true);
@@ -94,11 +94,11 @@ public class FileManager {
         boolean alreadyExists = Files.isDirectory(path);
         try {
             Files.createDirectories(path);
-            logger.info("Minerva {} directory {}: {}", name,
+            logger.info("Resonant {} directory {}: {}", name,
                     alreadyExists ? "already exists" : "created", path.toAbsolutePath());
         } catch (IOException e) {
-            logger.error("Failed to create Minerva {} directory at {}", name, path.toAbsolutePath(), e);
-            throw new IllegalStateException("Could not create Minerva " + name + " directory at "
+            logger.error("Failed to create Resonant {} directory at {}", name, path.toAbsolutePath(), e);
+            throw new IllegalStateException("Could not create Resonant " + name + " directory at "
                     + path.toAbsolutePath(), e);
         }
     }
@@ -116,7 +116,7 @@ public class FileManager {
                 }
                 Path destination = minervaPath.resolve(entry.getFileName());
                 if (Files.exists(destination)) {
-                    logger.warn("Keeping existing Minerva data at {}; legacy data remains at {}",
+                    logger.warn("Keeping existing Resonant data at {}; legacy data remains at {}",
                             destination.toAbsolutePath(), entry.toAbsolutePath());
                     continue;
                 }
@@ -126,27 +126,27 @@ public class FileManager {
                     Path stagedEntry = staging.resolve(entry.getFileName());
                     copyTree(entry, stagedEntry);
                     Files.move(stagedEntry, destination);
-                    logger.info("Migrated legacy Minerva data from {} to {}",
+                    logger.info("Migrated legacy Resonant data from {} to {}",
                             entry.toAbsolutePath(), destination.toAbsolutePath());
                 } catch (IOException e) {
-                    logger.error("Failed to migrate legacy Minerva data from {} to {}",
+                    logger.error("Failed to migrate legacy Resonant data from {} to {}",
                             entry.toAbsolutePath(), destination.toAbsolutePath(), e);
-                    throw new IllegalStateException("Could not migrate legacy Minerva data from "
+                    throw new IllegalStateException("Could not migrate legacy Resonant data from "
                             + entry.toAbsolutePath() + " to " + destination.toAbsolutePath(), e);
                 } finally {
                     try {
                         deleteTree(staging);
                     } catch (IOException e) {
-                        logger.error("Failed to remove Minerva migration staging directory {}",
+                        logger.error("Failed to remove Resonant migration staging directory {}",
                                 staging.toAbsolutePath(), e);
-                        throw new IllegalStateException("Could not remove Minerva migration staging directory at "
+                        throw new IllegalStateException("Could not remove Resonant migration staging directory at "
                                 + staging.toAbsolutePath(), e);
                     }
                 }
             }
         } catch (IOException e) {
-            logger.error("Failed to inspect legacy Minerva data at {}", legacyRoot.toAbsolutePath(), e);
-            throw new IllegalStateException("Could not inspect legacy Minerva data at "
+            logger.error("Failed to inspect legacy Resonant data at {}", legacyRoot.toAbsolutePath(), e);
+            throw new IllegalStateException("Could not inspect legacy Resonant data at "
                     + legacyRoot.toAbsolutePath(), e);
         }
     }
@@ -231,7 +231,7 @@ public class FileManager {
     /**
      * Gets the local heartbeat instruction file path.
      *
-     * @return path to {@code heartbeat.md} in Minerva's data root
+     * @return path to {@code heartbeat.md} in Resonant's data root
      */
     public Path getHeartbeatFilePath() {
         return minervaPath.resolve("heartbeat.md");
@@ -253,6 +253,15 @@ public class FileManager {
      */
     public Path getCustomizationPath() {
         return memoriesPath.resolve("customization.json");
+    }
+
+    /**
+     * Gets the local AI identity settings path.
+     *
+     * @return path to {@code identity.json} in the memories directory
+     */
+    public Path getIdentityPath() {
+        return memoriesPath.resolve("identity.json");
     }
 
     /**

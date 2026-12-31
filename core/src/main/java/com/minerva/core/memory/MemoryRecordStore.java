@@ -117,7 +117,7 @@ public class MemoryRecordStore {
     }
 
     /**
-     * Saves a revisable Minerva assessment linked to existing typed evidence.
+     * Saves a revisable companion assessment linked to existing typed evidence.
      *
      * @param subject subject of the assessment
      * @param claim concise current assessment
@@ -134,7 +134,7 @@ public class MemoryRecordStore {
         if (evidenceRecordIds == null || evidenceRecordIds.isEmpty()
                 || evidenceRecordIds.stream().anyMatch(MemoryRecordStore::isBlank)
                 || new HashSet<>(evidenceRecordIds).size() != evidenceRecordIds.size()) {
-            throw new IllegalArgumentException("A Minerva opinion must cite one or more distinct evidence record IDs.");
+            throw new IllegalArgumentException("A companion opinion must cite one or more distinct evidence record IDs.");
         }
         List<MemoryRecord> records = new ArrayList<>(readRecords());
         Set<String> knownIds = new HashSet<>();
@@ -156,7 +156,7 @@ public class MemoryRecordStore {
             }
         }
         MemoryRecord opinion = new MemoryRecord(UUID.randomUUID().toString(), cleanSubject, cleanClaim,
-                MemoryRecord.Kind.MINERVA_OPINION, "Minerva", Instant.now().toString(),
+                MemoryRecord.Kind.MINERVA_OPINION, "companion", Instant.now().toString(),
                 null, null, null, null, null, null, null, List.copyOf(evidenceRecordIds), previousId, null);
         validate(opinion);
         if (previousId != null) {
@@ -282,14 +282,16 @@ public class MemoryRecordStore {
                 }
             }
             case MINERVA_OPINION -> {
-                if (!record.attribution().equals("Minerva") || record.evidenceRecordIds() == null
+                if (!record.attribution().equals("companion") && !record.attribution().equals("assistant")
+                        && !record.attribution().equals("Minerva")
+                        || record.evidenceRecordIds() == null
                         || record.evidenceRecordIds().isEmpty()) {
-                    throw new IllegalArgumentException("Minerva opinions require Minerva attribution and linked evidence.");
+                    throw new IllegalArgumentException("Companion opinions require compatible attribution and linked evidence.");
                 }
                 if (record.sourceUri() != null || record.sourceTitle() != null || record.retrievedAt() != null
                         || record.confidence() != null || !isBlank(record.uncertainty())
                         || record.userMemoryOrigin() != null || record.eventAt() != null) {
-                    throw new IllegalArgumentException("Minerva opinion has unrelated provenance fields.");
+                    throw new IllegalArgumentException("Companion opinion has unrelated provenance fields.");
                 }
             }
         }
@@ -316,29 +318,29 @@ public class MemoryRecordStore {
                 continue;
             }
             if (record.evidenceRecordIds().stream().anyMatch(id -> !ids.contains(id) || id.equals(record.id()))) {
-                throw new IOException("Minerva opinion refers to missing or self-referential evidence.");
+                throw new IOException("Companion opinion refers to missing or self-referential evidence.");
             }
             if (record.supersedesOpinionId() != null) {
                 int previousIndex = findIndex(records, record.supersedesOpinionId());
                 if (previousIndex < 0) {
-                    throw new IOException("Superseded Minerva opinion does not exist.");
+                    throw new IOException("Superseded companion opinion does not exist.");
                 }
                 MemoryRecord previous = records.get(previousIndex);
                 if (previous.kind() != MemoryRecord.Kind.MINERVA_OPINION
                         || !previous.subject().equalsIgnoreCase(record.subject())
                         || !record.id().equals(previous.supersededByOpinionId())) {
-                    throw new IOException("Minerva opinion revision links are inconsistent.");
+                    throw new IOException("Companion opinion revision links are inconsistent.");
                 }
             }
             if (record.supersededByOpinionId() != null) {
                 int newerIndex = findIndex(records, record.supersededByOpinionId());
                 if (newerIndex < 0) {
-                    throw new IOException("Superseding Minerva opinion does not exist.");
+                    throw new IOException("Superseding companion opinion does not exist.");
                 }
                 MemoryRecord newer = records.get(newerIndex);
                 if (newer.kind() != MemoryRecord.Kind.MINERVA_OPINION
                         || !record.id().equals(newer.supersedesOpinionId())) {
-                    throw new IOException("Minerva opinion revision links are inconsistent.");
+                    throw new IOException("Companion opinion revision links are inconsistent.");
                 }
             }
         }

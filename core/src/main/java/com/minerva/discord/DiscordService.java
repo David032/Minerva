@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
 import java.util.function.DoubleSupplier;
 
 /**
- * Owns Minerva's optional Discord connection and its configured activity destination.
+ * Owns Resonant's optional Discord connection and its configured activity destination.
  */
 @Component
 public class DiscordService {
@@ -71,7 +71,7 @@ public class DiscordService {
      * Creates the optional Discord integration.
      *
      * @param token Discord bot token; blank disables the integration
-     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown minimum interval between proactive heartbeat messages
@@ -102,7 +102,7 @@ public class DiscordService {
      * Creates the optional Discord integration with an injectable random source for modality selection.
      *
      * @param token Discord bot token; blank disables the integration
-     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown minimum interval between proactive heartbeat messages
@@ -151,7 +151,7 @@ public class DiscordService {
      * Creates the optional Discord integration with an injectable random source for modality selection.
      *
      * @param token Discord bot token; blank disables the integration
-     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown configured minimum interval between proactive heartbeat messages
@@ -383,7 +383,7 @@ public class DiscordService {
     }
 
     /**
-     * Sends an explicitly requested message to Minerva's configured activity channel.
+     * Sends an explicitly requested message to Resonant's configured activity channel.
      *
      * @param message message text, split into Discord-sized messages when necessary
      * @return confirmation that Discord accepted the message
@@ -401,7 +401,7 @@ public class DiscordService {
         for (String part : splitMessage(message)) {
             channel.sendMessage(messagePayload(part)).complete();
         }
-        return "Message sent to Minerva's configured Discord activity channel.";
+        return "Message sent to Resonant's configured Discord activity channel.";
     }
 
     /**

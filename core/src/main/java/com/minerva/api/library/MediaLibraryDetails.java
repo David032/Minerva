@@ -1,7 +1,7 @@
 package com.minerva.api.library;
 
 /**
- * A library item and the text extracted for Minerva to review.
+ * A library item and the text extracted for the companion to review.
  *
  * @param item public item metadata
  * @param extractedText bounded plain-text content, when available

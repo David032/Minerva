@@ -56,7 +56,7 @@ class FileManagerTests {
 
         Path heartbeat = root.resolve("heartbeat.md");
         assertTrue(Files.isRegularFile(heartbeat));
-        assertTrue(Files.readString(heartbeat, StandardCharsets.UTF_8).contains("Minerva hourly heartbeat"));
+        assertTrue(Files.readString(heartbeat, StandardCharsets.UTF_8).contains("Resonant hourly heartbeat"));
     }
 
     @Test

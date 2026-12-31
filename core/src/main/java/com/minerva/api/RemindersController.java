@@ -47,7 +47,7 @@ public class RemindersController {
     }
 
     /**
-     * Creates a reminder using the requested time zone or Minerva's configured default.
+     * Creates a reminder using the requested time zone or Resonant's configured default.
      *
      * @param request reminder time, message, and optional IANA time zone
      * @return created reminder with HTTP 201

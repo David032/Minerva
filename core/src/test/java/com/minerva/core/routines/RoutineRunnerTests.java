@@ -19,9 +19,9 @@ class RoutineRunnerTests {
     @Test
     void recordsSuccessAndFailure() {
         when(service.begin()).thenReturn(attempt);
-        HeartbeatAssistant assistant = mock(HeartbeatAssistant.class);
-        when(assistant.run(anyString(), any())).thenReturn("done").thenThrow(new IllegalStateException("failed"));
-        var runner = new RoutineRunner(service, assistant, 1);
+        HeartbeatAssistant companion = mock(HeartbeatAssistant.class);
+        when(companion.run(anyString(), any())).thenReturn("done").thenThrow(new IllegalStateException("failed"));
+        var runner = new RoutineRunner(service, companion, 1);
         assertTrue(runner.runOne());
         verify(service).finish(runId, "SUCCEEDED", "done");
         assertTrue(runner.runOne());
@@ -33,7 +33,7 @@ class RoutineRunnerTests {
         when(service.begin()).thenReturn(attempt);
         var release = new CountDownLatch(1);
         var exited = new CountDownLatch(1);
-        HeartbeatAssistant assistant = (instructions, run) -> {
+        HeartbeatAssistant companion = (instructions, run) -> {
             try {
                 while (true) {
                     try {
@@ -48,7 +48,7 @@ class RoutineRunnerTests {
                 exited.countDown();
             }
         };
-        var runner = new RoutineRunner(service, assistant, 1);
+        var runner = new RoutineRunner(service, companion, 1);
         try {
             assertFalse(runner.runOne());
             verify(service).finish(eq(runId), eq("TIMED_OUT"), anyString());

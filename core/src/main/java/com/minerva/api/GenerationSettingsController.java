@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import java.io.IOException;
 
 /**
- * Displays and exposes Minerva's persisted Ollama generation settings.
+ * Displays and exposes Resonant's persisted Ollama generation settings.
  */
 @Controller
 public class GenerationSettingsController {

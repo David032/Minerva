@@ -1,4 +1,4 @@
-"""Calculate and update Minerva's Maven release version."""
+"""Calculate and update Resonant's Maven release version."""
 
 import argparse
 import re
@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 MAVEN_NAMESPACE = "http://maven.apache.org/POM/4.0.0"
-PROJECT_ARTIFACT_ID = "Minerva"
+PROJECT_ARTIFACT_ID = "Resonant"
 VERSION_PATTERN = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-SNAPSHOT)?$")
 
 

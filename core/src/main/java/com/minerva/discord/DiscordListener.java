@@ -36,7 +36,7 @@ public class DiscordListener extends ListenerAdapter {
     /**
      * Creates a listener scoped to one conversation channel.
      *
-     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityGate current AI activity state
      * @param workflow shared content workflow
      * @param messageExecutor worker for potentially long-running conversation processing
@@ -49,7 +49,7 @@ public class DiscordListener extends ListenerAdapter {
     /**
      * Creates a listener scoped to one conversation channel and its threads.
      *
-     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param proactiveUserId configured user whose recent thread can receive proactive messages
      * @param activityGate current AI activity state
      * @param workflow shared content workflow
@@ -82,9 +82,9 @@ public class DiscordListener extends ListenerAdapter {
         try {
             event.getJDA().updateCommands()
                     .addCommands(
-                            Commands.slash("status", "Show Minerva and device status"),
+                            Commands.slash("status", "Show Resonant and device status"),
                             Commands.slash("resources", "Show JVM resource usage"),
-                            Commands.slash("doing", "Show what Minerva is doing")
+                            Commands.slash("doing", "Show what the companion is doing")
                     )
                     .queue(
                             ignored -> logger.info("Discord slash commands registered."),
@@ -176,7 +176,7 @@ public class DiscordListener extends ListenerAdapter {
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
         if (!isConversationChannel(event.getChannel())) {
-            event.reply("Use Minerva's configured conversation channel for commands.")
+            event.reply("Use Resonant's configured conversation channel for commands.")
                     .setEphemeral(true)
                     .queue();
             return;
@@ -223,7 +223,7 @@ public class DiscordListener extends ListenerAdapter {
         return switch (command) {
             case "status" -> statusResponse();
             case "resources" -> resourcesResponse();
-            case "doing" -> "Minerva is " + activityGate.currentActivity() + ".";
+            case "doing" -> "The companion is " + activityGate.currentActivity() + ".";
             default -> null;
         };
     }
@@ -235,7 +235,7 @@ public class DiscordListener extends ListenerAdapter {
         long hours = uptime.toHoursPart();
         long minutes = uptime.toMinutesPart();
         String os = System.getProperty("os.name", "unknown") + " " + System.getProperty("os.version", "");
-        return "Minerva is online on " + os.trim() + ". Uptime: "
+        return "Resonant is online on " + os.trim() + ". Uptime: "
                 + (days > 0 ? days + "d " : "") + hours + "h " + minutes + "m.";
     }
 

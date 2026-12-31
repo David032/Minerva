@@ -3,6 +3,7 @@ package com.minerva.api;
 import com.minerva.devices.BraincraftHat;
 import com.minerva.devices.GpioDeviceProvider;
 import com.minerva.devices.HardwareConfigurationStore;
+import com.minerva.devices.IdentityService;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,7 +31,9 @@ class HardwareControllerTests {
     @Test
     void savesPerDeviceSelectionsWithoutChangingTheLiveProcess() throws IOException {
         var store = new HardwareConfigurationStore(temporaryDirectory.resolve("hardware.json"));
-        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), unavailableHat());
+        store.save(new HardwareConfigurationStore.Settings(false, true, false, false, 21));
+        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), unavailableHat(),
+                mock(IdentityService.class));
 
         var status = controller.saveDevices(new HardwareController.DeviceSelection(true, false, true));
 
@@ -38,7 +41,7 @@ class HardwareControllerTests {
         assertFalse(status.displayEnabled());
         assertTrue(status.dotstarEnabled());
         assertFalse(status.bme280Available());
-        assertEquals(new HardwareConfigurationStore.Settings(true, false, true, true), store.load());
+        assertEquals(new HardwareConfigurationStore.Settings(true, false, true, false, 21), store.load());
     }
 
     @Test
@@ -53,7 +56,8 @@ class HardwareControllerTests {
             return null;
         }).when(display).setBacklightEnabled(false);
         var hat = new BraincraftHat(Optional.of(display), Optional.empty());
-        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), hat);
+        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), hat,
+                mock(IdentityService.class));
 
         ResponseEntity<?> response = controller.setBacklight(new HardwareController.BacklightRequest(false));
 
@@ -66,12 +70,39 @@ class HardwareControllerTests {
     @Test
     void rejectsBacklightChangesWhenTheDisplayIsUnavailable() throws IOException {
         var store = new HardwareConfigurationStore(temporaryDirectory.resolve("hardware.json"));
-        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), unavailableHat());
+        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), unavailableHat(),
+                mock(IdentityService.class));
 
         ResponseEntity<?> response = controller.setBacklight(new HardwareController.BacklightRequest(false));
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertTrue(store.load().backlightEnabled());
+    }
+
+    @Test
+    void persistsLedBrightnessSeparatelyFromTheBacklightAndAppliesIt() throws IOException {
+        var store = new HardwareConfigurationStore(temporaryDirectory.resolve("hardware.json"));
+        var identityService = mock(IdentityService.class);
+        var controller = new HardwareController(store, mock(GpioDeviceProvider.class), unavailableHat(),
+                identityService);
+
+        var status = controller.setLedBrightness(new HardwareController.LedBrightnessRequest(22));
+
+        assertEquals(22, status.ledBrightness());
+        assertTrue(status.backlightEnabled());
+        verify(identityService).applySavedIdentity();
+    }
+
+    @Test
+    void rejectsMissingOrOutOfRangeLedBrightness() throws IOException {
+        var controller = new HardwareController(
+                new HardwareConfigurationStore(temporaryDirectory.resolve("hardware.json")),
+                mock(GpioDeviceProvider.class), unavailableHat(), mock(IdentityService.class));
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> controller.setLedBrightness(new HardwareController.LedBrightnessRequest(null)));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> controller.setLedBrightness(new HardwareController.LedBrightnessRequest(32)));
     }
 
     private static BraincraftHat unavailableHat() {

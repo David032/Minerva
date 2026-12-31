@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Exposes saved RSS feeds and recent headlines to the conversational assistant.
+ * Exposes saved RSS feeds and recent headlines to the conversational companion.
  */
 @Component
 public class RssTools {

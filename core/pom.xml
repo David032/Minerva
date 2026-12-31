@@ -9,11 +9,11 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.minerva</groupId>
-    <artifactId>Minerva</artifactId>
+    <artifactId>Resonant</artifactId>
     <version>0.10.0-SNAPSHOT</version>
-    <name>Minerva</name>
-    <description>Minerva</description>
-    <url/>
+    <name>Resonant</name>
+    <description>Resonant</description>
+    <url>https://github.com/David032/Resonant</url>
     <licenses>
         <license/>
     </licenses>
@@ -21,10 +21,10 @@
         <developer/>
     </developers>
     <scm>
-        <connection/>
-        <developerConnection/>
+        <connection>scm:git:https://github.com/David032/Resonant.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/David032/Resonant.git</developerConnection>
         <tag/>
-        <url/>
+        <url>https://github.com/David032/Resonant</url>
     </scm>
     <properties>
         <java.version>26</java.version>

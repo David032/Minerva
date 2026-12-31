@@ -19,6 +19,8 @@ import com.minerva.skills.SkillImportService;
 import com.minerva.skills.SkillImportTools;
 import com.minerva.core.personality.PersonalityPromptStore;
 import com.minerva.core.personality.CustomizationStore;
+import com.minerva.core.personality.IdentityStore;
+import com.minerva.core.personality.IdentityTools;
 import com.minerva.core.personality.CustomizationTools;
 import com.minerva.core.generation.GenerationSettingsStore;
 import com.minerva.core.generation.GenerationSettingsTools;
@@ -79,12 +81,16 @@ public class ConversationManager {
     private static volatile int heartbeatToolCount;
     private static volatile int heartbeatToolSchemaChars;
     private static final String HEARTBEAT_SYSTEM_PROMPT = """
-            You are performing Minerva's scheduled idle heartbeat. Follow the local operator's
+            You are performing Resonant's scheduled idle heartbeat. Follow the local operator's
             heartbeat instructions, using available tools when they are needed. If no action is
             needed, do not send a routine status update. If there is no concise, relevant,
             user-facing update worth sharing, return exactly NO_PROACTIVE_MESSAGE. Otherwise write
             a concise, relevant note addressed to the configured user; do not report internal
             heartbeat machinery. Do not claim to have completed actions that you did not complete.
+            Do not flatter, seek approval, exaggerate agreement or manufacture rapport. Disagree
+            respectfully when the evidence warrants it. Ask a question only when the user's intent
+            is materially unclear or clarification would materially improve the result; do not ask
+            questions by default.
             Only call a tool that is present in the current tool list. When tool search is enabled,
             invoke only tools returned by a successful search; if a tool is unavailable, choose another
             activity instead of guessing its name or claiming success.
@@ -105,19 +111,20 @@ public class ConversationManager {
     /// @param builder The ChatClient.Builder used to build the AI chat client.
     /// @param sessionService The SessionService used for managing user sessions.
     /// @param skillImportService service used to load and refresh imported skills.
-    /// @param dateTimeTools date/time tools exposed to the assistant.
-    /// @param bme280Tools environmental sensor tools exposed to the assistant.
+    /// @param dateTimeTools date/time tools exposed to the companion.
+    /// @param bme280Tools environmental sensor tools exposed to the companion.
     /// @param braincraftHatAdvisor advisor for direct BrainCraft HAT LED control.
-    /// @param reminderTools reminder tools exposed to the assistant.
-    /// @param routineTools recurring routine tools exposed to the assistant.
-    /// @param rssTools RSS tools exposed to the assistant.
-    /// @param mediaLibraryTools curated media-library tools exposed to the assistant.
-    /// @param personalityService personality image workflow exposed to the assistant.
+    /// @param reminderTools reminder tools exposed to the companion.
+    /// @param routineTools recurring routine tools exposed to the companion.
+    /// @param rssTools RSS tools exposed to the companion.
+    /// @param mediaLibraryTools curated media-library tools exposed to the companion.
+    /// @param personalityService personality image workflow exposed to the companion.
     /// @param activityGate gate shared by foreground requests and the heartbeat.
     /// @param journivService activity recorder for the optional Journiv integration.
     /// @param journivTools read-only journal tools.
+    /// @param identityTools bounded personal identity tool exposed to the companion.
     /// @param generationSettingsStore supplies current Ollama sampling settings for each request.
-    /// @param generationSettingsTools bounded generation-settings tool exposed to the assistant.
+    /// @param generationSettingsTools bounded generation-settings tool exposed to the companion.
     /// @param voiceService transcribes audio and synthesises replies with the selected voice.
     /// @param toolSearchEnabled whether to progressively discover tools.
     /// @throws IOException If an I/O error occurs while reading the prompt files.
@@ -137,6 +144,7 @@ public class ConversationManager {
             JournivService journivService,
             JournivTools journivTools,
             CustomizationTools customizationTools,
+            IdentityTools identityTools,
             GenerationSettingsStore generationSettingsStore,
             GenerationSettingsTools generationSettingsTools,
             DiscordMessageTools discordMessageTools,
@@ -184,7 +192,7 @@ public class ConversationManager {
         activeAdvisors = withToolSearch(activeAdvisors, toolSearchEnabled);
         heartbeatAdvisors = withToolSearch(heartbeatAdvisors, toolSearchEnabled);
         if (toolSearchEnabled) {
-            logger.info("Tool search is enabled for assistant and heartbeat conversations.");
+            logger.info("Tool search is enabled for companion and heartbeat conversations.");
         }
         activeTools = new Object[] {
                 ShellTools.builder().build(),
@@ -203,6 +211,7 @@ public class ConversationManager {
                 mediaLibraryTools,
                 personalityService,
                 customizationTools,
+                identityTools,
                 generationSettingsTools
         };
         if (discordMessageTools.isEnabled()) {
@@ -326,7 +335,7 @@ public class ConversationManager {
     /**
      * Wraps annotated tools, callbacks and providers for foreground and heartbeat activity logging.
      *
-     * @param tools assistant tools, callbacks or callback providers
+     * @param tools companion tools, callbacks or callback providers
      * @return callbacks with their definitions and metadata preserved
      */
     static ToolCallback[] loggingCallbacks(Object[] tools) {
@@ -358,7 +367,8 @@ public class ConversationManager {
         String personalityPrompt = new PersonalityPromptStore(FileManager.getInstance()).composeWith(basePrompt);
         InterestMemoryStore memoryStore = new InterestMemoryStore(FileManager.getInstance());
         String withPreferences = memoryStore.appendLongTermGoals(memoryStore.appendScoredPreferences(personalityPrompt));
-        return new CustomizationStore(FileManager.getInstance()).appendSpeakingStyle(withPreferences);
+        String withCustomization = new CustomizationStore(FileManager.getInstance()).appendSpeakingStyle(withPreferences);
+        return new IdentityStore(FileManager.getInstance()).appendIdentity(withCustomization);
     }
 
     /// <summary>
@@ -421,7 +431,7 @@ public class ConversationManager {
      *
      * @param instructions contents of the configured heartbeat file
      * @param run identifies and tracks this heartbeat's tool invocations
-     * @return assistant response
+     * @return companion response
      */
     public static String sendHeartbeat(String instructions, HeartbeatRun run) {
         String system = currentPrompt() + "\n\n" + HEARTBEAT_SYSTEM_PROMPT;
@@ -495,7 +505,7 @@ public class ConversationManager {
                     .call()
                     .content();
             if (response == null || response.isBlank()) {
-                throw new IllegalStateException("Minerva could not produce an audio response.");
+                throw new IllegalStateException("Resonant could not produce an audio response.");
             }
             VoiceService.AudioPayload responseAudio = voiceService.synthesize(response);
             journivService.record("audio", convertedText, response);
@@ -507,7 +517,7 @@ public class ConversationManager {
         try {
             return buildPrompt();
         } catch (IOException e) {
-            throw new IllegalStateException("Could not load Minerva's system and personality prompts.", e);
+            throw new IllegalStateException("Could not load Resonant's system and personality prompts.", e);
         }
     }
 

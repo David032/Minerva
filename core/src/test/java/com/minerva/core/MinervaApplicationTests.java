@@ -55,7 +55,7 @@ class MinervaApplicationTests {
         var tool = new SearchProbeTool();
         var client = chatClientBuilder.clone()
                 .defaultAdvisors(ConversationManager.withToolSearch(new Advisor[0], true))
-                .defaultSystem("You are a helpful assistant. Use tools when asked.")
+                .defaultSystem("You are a helpful companion. Use tools when asked.")
                 .defaultTools(tool)
                 .build();
 
