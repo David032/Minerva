@@ -5,6 +5,8 @@ import com.minerva.core.ConversationContentWorkflow;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import org.slf4j.Logger;
@@ -19,14 +21,17 @@ import java.util.Locale;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
 
 /** Handles channel-scoped Discord messages and commands using the shared conversation workflow. */
 public class DiscordListener extends ListenerAdapter {
     private static final Logger logger = LoggerFactory.getLogger(DiscordListener.class);
     private final ConversationContentWorkflow workflow;
     private final String conversationChannelId;
+    private final String proactiveUserId;
     private final AiActivityGate activityGate;
     private final Executor messageExecutor;
+    private final Consumer<String> activeThreadConsumer;
 
     /**
      * Creates a listener scoped to one conversation channel.
@@ -38,10 +43,33 @@ public class DiscordListener extends ListenerAdapter {
      */
     public DiscordListener(String conversationChannelId, AiActivityGate activityGate, ConversationContentWorkflow workflow,
             Executor messageExecutor) {
+        this(conversationChannelId, "", activityGate, workflow, messageExecutor, ignored -> { });
+    }
+
+    /**
+     * Creates a listener scoped to one conversation channel and its threads.
+     *
+     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param proactiveUserId configured user whose recent thread can receive proactive messages
+     * @param activityGate current AI activity state
+     * @param workflow shared content workflow
+     * @param messageExecutor worker for potentially long-running conversation processing
+     * @param activeThreadConsumer receives the configured user's latest active thread ID, or null for the parent
+     */
+    public DiscordListener(
+            String conversationChannelId,
+            String proactiveUserId,
+            AiActivityGate activityGate,
+            ConversationContentWorkflow workflow,
+            Executor messageExecutor,
+            Consumer<String> activeThreadConsumer
+    ) {
         this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
+        this.proactiveUserId = proactiveUserId == null ? "" : proactiveUserId;
         this.activityGate = activityGate;
         this.workflow = workflow;
         this.messageExecutor = messageExecutor;
+        this.activeThreadConsumer = activeThreadConsumer;
     }
 
     /**
@@ -70,7 +98,8 @@ public class DiscordListener extends ListenerAdapter {
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
         if (event.getAuthor().isBot()) return;
-        if (!isConversationChannel(event.getChannel().getId())) return;
+        if (!isConversationChannel(event.getChannel())) return;
+        rememberConversationContext(event.getAuthor().getId(), event.getChannel());
         try {
             messageExecutor.execute(() -> {
                 try {
@@ -146,11 +175,14 @@ public class DiscordListener extends ListenerAdapter {
 
     @Override
     public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
-        if (!isConversationChannel(event.getChannel().getId())) {
+        if (!isConversationChannel(event.getChannel())) {
             event.reply("Use Minerva's configured conversation channel for commands.")
                     .setEphemeral(true)
                     .queue();
             return;
+        }
+        if (!proactiveUserId.isBlank()) {
+            rememberConversationContext(event.getUser().getId(), event.getChannel());
         }
         String response = commandResponse(event.getName());
         if (response == null) {
@@ -159,8 +191,26 @@ public class DiscordListener extends ListenerAdapter {
         event.reply(response).setEphemeral(true).queue();
     }
 
-    private boolean isConversationChannel(String channelId) {
-        return !conversationChannelId.isBlank() && conversationChannelId.equals(channelId);
+    private boolean isConversationChannel(MessageChannelUnion channel) {
+        if (conversationChannelId.isBlank()) {
+            return false;
+        }
+        if (conversationChannelId.equals(channel.getId())) {
+            return true;
+        }
+        if (channel.getType() == null || !channel.getType().isThread()) {
+            return false;
+        }
+        ThreadChannel thread = channel.asThreadChannel();
+        return thread.getParentChannel() != null
+                && conversationChannelId.equals(thread.getParentChannel().getId());
+    }
+
+    private void rememberConversationContext(String userId, MessageChannelUnion channel) {
+        if (!proactiveUserId.isBlank() && proactiveUserId.equals(userId)) {
+            var channelType = channel.getType();
+            activeThreadConsumer.accept(channelType != null && channelType.isThread() ? channel.getId() : null);
+        }
     }
 
     /**

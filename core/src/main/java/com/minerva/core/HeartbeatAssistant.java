@@ -10,7 +10,8 @@ public interface HeartbeatAssistant {
      *
      * @param instructions contents of {@code heartbeat.md}
      * @param run identifies and tracks this heartbeat's tool invocations
-     * @return assistant response
+     * @return assistant response; heartbeat responses may begin with {@code PERSONAL:} or
+     *         {@code INFORMATIONAL:} to identify the activity context, while routine responses may be unclassified
      */
     String run(String instructions, HeartbeatRun run);
 }

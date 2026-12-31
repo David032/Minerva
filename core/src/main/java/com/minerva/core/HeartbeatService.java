@@ -20,6 +20,8 @@ import java.time.Instant;
 @Service
 public class HeartbeatService {
     private static final Logger logger = LoggerFactory.getLogger(HeartbeatService.class);
+    private static final String PERSONAL_CONTEXT_PREFIX = "PERSONAL:";
+    private static final String INFORMATIONAL_CONTEXT_PREFIX = "INFORMATIONAL:";
 
     private final AiActivityGate activityGate;
     private final FileManager fileManager;
@@ -104,6 +106,8 @@ public class HeartbeatService {
                     exception.getClass().getSimpleName());
             throw exception;
         }
+        HeartbeatResult heartbeatResult = parseHeartbeatResult(result);
+        result = heartbeatResult.message();
         try {
             heartbeatMemoryStore.append(Instant.now(), "SUCCEEDED", run.actionCount(),
                     result == null || result.isBlank() ? "<empty>" : result);
@@ -113,9 +117,27 @@ public class HeartbeatService {
             throw new IllegalStateException("Could not persist heartbeat history.", exception);
         }
         journivService.record("heartbeat", "", result);
-        discordService.postHeartbeatActivity(result);
+        discordService.postHeartbeatActivity(result, heartbeatResult.context());
         logger.info("Heartbeat run={} completed actions={} responseCharacters={} response={}", run.id(),
                 run.actionCount(), result == null ? 0 : result.length(), ActivityLogText.bounded(result));
+    }
+
+    private static HeartbeatResult parseHeartbeatResult(String result) {
+        if (result != null) {
+            String trimmed = result.trim();
+            if (trimmed.startsWith(PERSONAL_CONTEXT_PREFIX)) {
+                return new HeartbeatResult(trimmed.substring(PERSONAL_CONTEXT_PREFIX.length()).trim(),
+                        HeartbeatActivityContext.PERSONAL);
+            }
+            if (trimmed.startsWith(INFORMATIONAL_CONTEXT_PREFIX)) {
+                return new HeartbeatResult(trimmed.substring(INFORMATIONAL_CONTEXT_PREFIX.length()).trim(),
+                        HeartbeatActivityContext.INFORMATIONAL);
+            }
+        }
+        return new HeartbeatResult(result, HeartbeatActivityContext.INFORMATIONAL);
+    }
+
+    private record HeartbeatResult(String message, HeartbeatActivityContext context) {
     }
 
     private void recordFailure(HeartbeatRun run, RuntimeException failure) {

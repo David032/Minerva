@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,7 +36,24 @@ class CustomizationControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.palette").value("rose"))
                 .andExpect(jsonPath("$.layout").value("wide"))
-                .andExpect(jsonPath("$.typography").value("serif"));
+                .andExpect(jsonPath("$.typography").value("serif"))
+                .andExpect(jsonPath("$.proactiveMessagingEnabled").value(false));
+    }
+
+    @Test
+    void savesProactiveMessagingPreferenceImmediately() throws Exception {
+        var store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
+        var mockMvc = MockMvcBuilders.standaloneSetup(new CustomizationController(store, mock(VoiceService.class)))
+                .build();
+
+        mockMvc.perform(post("/api/customization/proactive-messaging")
+                        .contentType("application/json")
+                        .content("{\"enabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proactiveMessagingEnabled").value(true));
+        mockMvc.perform(get("/api/customization"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proactiveMessagingEnabled").value(true));
     }
 
     @Test

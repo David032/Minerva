@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,6 +27,8 @@ class CustomizationStoreTests {
 
         var saved = store.saveSettings("ocean", "wide", "serif", "formal");
         var withVoice = store.saveSettings("ocean", "wide", "serif", "formal", "en_uk_voice");
+        var optedIn = store.saveProactiveMessagingEnabled(true);
+        store.saveSettings("rose", "wide", "serif", "formal");
         var reset = store.resetSettings();
 
         assertEquals("ocean", saved.palette());
@@ -33,11 +36,14 @@ class CustomizationStoreTests {
         assertEquals("serif", saved.typography());
         assertEquals("formal", saved.speakingStyle());
         assertEquals("en_uk_voice", withVoice.voice());
+        assertFalse(saved.proactiveMessagingEnabled());
+        assertTrue(optedIn.proactiveMessagingEnabled());
         assertEquals("forest", reset.palette());
         assertEquals("comfortable", reset.layout());
         assertEquals(CustomizationStore.DEFAULT_VOICE, reset.voice());
         assertEquals("A thoughtful assistant.", reset.biography());
         assertEquals("source-hash", reset.biographySourceDigest());
+        assertTrue(reset.proactiveMessagingEnabled());
     }
 
     @Test
@@ -53,6 +59,7 @@ class CustomizationStoreTests {
                  "biography":"","biographySourceDigest":""}
                 """);
         assertEquals(CustomizationStore.DEFAULT_VOICE, new CustomizationStore(path).load().voice());
+        assertFalse(new CustomizationStore(path).load().proactiveMessagingEnabled());
     }
 
     @Test
@@ -62,6 +69,24 @@ class CustomizationStoreTests {
         assertThrows(IllegalArgumentException.class,
                 () -> store.saveSettings("forest", "comfortable", "system", "warm", "voice&other"));
         assertEquals(CustomizationStore.DEFAULT_VOICE, store.load().voice());
+    }
+
+    @Test
+    void persistsProactiveMessagingOptInAcrossStoreInstances() throws IOException {
+        Path path = temporaryDirectory.resolve("customization.json");
+        CustomizationStore store = new CustomizationStore(path);
+
+        store.saveProactiveMessagingEnabled(true);
+
+        assertTrue(new CustomizationStore(path).load().proactiveMessagingEnabled());
+    }
+
+    @Test
+    void reportsProactiveMessagingPersistenceFailures() throws IOException {
+        Path path = Files.createDirectory(temporaryDirectory.resolve("customization.json"));
+        CustomizationStore store = new CustomizationStore(path);
+
+        assertThrows(IOException.class, () -> store.saveProactiveMessagingEnabled(true));
     }
 
     @Test
