@@ -18,8 +18,14 @@ import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.function.Consumer;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -40,6 +46,33 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 @Tag("Unit")
 class DiscordStartupTests {
+    private static final class MutableClock extends Clock {
+        private final AtomicReference<Instant> instant;
+
+        private MutableClock(Instant instant) {
+            this.instant = new AtomicReference<>(instant);
+        }
+
+        private void setInstant(Instant instant) {
+            this.instant.set(instant);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return Clock.fixed(instant(), zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return instant.get();
+        }
+    }
+
     @TempDir
     Path temporaryDirectory;
 
@@ -287,7 +320,56 @@ class DiscordStartupTests {
     }
 
     @Test
-    void voiceCandidateUsesVoiceOnlyOncePerIndependentSevenDayCadence() throws Exception {
+    void voiceHasNoSeparateCapOnceDailyCooldownExpires() throws Exception {
+        var builder = mock(JDABuilder.class);
+        var api = mock(JDA.class);
+        var activityChannel = mock(TextChannel.class);
+        var conversationChannel = mock(TextChannel.class);
+        var activityAction = mock(MessageCreateAction.class);
+        var voiceAction = mock(MessageCreateAction.class);
+        var voiceService = mock(VoiceService.class);
+        var converter = mock(VoiceMessageConverter.class);
+        var clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+        var voiceAudio = new VoiceMessageConverter.VoiceMessageAudio(
+                new byte[] {'O', 'g', 'g', 'S', 0, 0, 0, 0, 'O', 'p', 'u', 's', 'H', 'e', 'a', 'd',
+                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                new byte[] {1, 2}, 1.0);
+        when(builder.enableIntents(GatewayIntent.MESSAGE_CONTENT)).thenReturn(builder);
+        when(builder.addEventListeners(any(DiscordListener.class))).thenReturn(builder);
+        when(builder.build()).thenReturn(api);
+        when(api.getTextChannelById("123")).thenReturn(activityChannel);
+        when(api.getTextChannelById("456")).thenReturn(conversationChannel);
+        when(activityChannel.sendMessage(any(MessageCreateData.class))).thenReturn(activityAction);
+        when(conversationChannel.sendMessage(any(MessageCreateData.class))).thenReturn(voiceAction);
+        when(voiceService.synthesize(anyString(), anyString()))
+                .thenReturn(new VoiceService.AudioPayload(new byte[] {1}, MediaType.parseMediaType("audio/wav")));
+        when(converter.convert(any())).thenReturn(voiceAudio);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            Consumer<net.dv8tion.jda.api.entities.Message> success = invocation.getArgument(0);
+            success.accept(mock(net.dv8tion.jda.api.entities.Message.class));
+            return null;
+        }).when(voiceAction).queue(any(), any());
+        try (var builders = mockStatic(JDABuilder.class)) {
+            builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
+            var service = new DiscordService("test-token", "456", "123", "12345678901234567",
+                    Duration.ofNanos(1), new AiActivityGate(), mock(ConversationContentWorkflow.class),
+                    voiceService, customizationStore(true), converter, () -> 0.5, clock);
+            service.start();
+
+            service.postHeartbeatActivity("First eligible update.", HeartbeatActivityContext.PERSONAL);
+            clock.setInstant(Instant.parse("2026-01-08T00:00:00Z"));
+            service.postHeartbeatActivity("Second eligible update.", HeartbeatActivityContext.PERSONAL);
+
+            verify(voiceAction, org.mockito.Mockito.times(2)).queue(any(), any());
+            var payloads = org.mockito.ArgumentCaptor.forClass(MessageCreateData.class);
+            verify(conversationChannel, org.mockito.Mockito.times(2)).sendMessage(payloads.capture());
+            assertTrue(payloads.getAllValues().getFirst().isVoiceMessage());
+            assertTrue(payloads.getAllValues().get(1).isVoiceMessage());
+        }
+    }
+
+    @Test
+    void minimumWeeklyCooldownBlocksTextAndAllowsItAfterSevenDays() throws Exception {
         var builder = mock(JDABuilder.class);
         var api = mock(JDA.class);
         var activityChannel = mock(TextChannel.class);
@@ -297,6 +379,8 @@ class DiscordStartupTests {
         var textAction = mock(MessageCreateAction.class);
         var voiceService = mock(VoiceService.class);
         var converter = mock(VoiceMessageConverter.class);
+        var clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+        var modalitySamples = new AtomicInteger();
         var voiceAudio = new VoiceMessageConverter.VoiceMessageAudio(
                 new byte[] {'O', 'g', 'g', 'S', 0, 0, 0, 0, 'O', 'p', 'u', 's', 'H', 'e', 'a', 'd',
                         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -319,15 +403,25 @@ class DiscordStartupTests {
             success.accept(mock(net.dv8tion.jda.api.entities.Message.class));
             return null;
         }).when(voiceAction).queue(any(), any());
+        org.mockito.Mockito.doAnswer(invocation -> {
+            Consumer<net.dv8tion.jda.api.entities.Message> success = invocation.getArgument(0);
+            success.accept(mock(net.dv8tion.jda.api.entities.Message.class));
+            return null;
+        }).when(textAction).queue(any(), any());
         try (var builders = mockStatic(JDABuilder.class)) {
             builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
             var service = new DiscordService("test-token", "456", "123", "12345678901234567",
-                    Duration.ofNanos(1), new AiActivityGate(), mock(ConversationContentWorkflow.class),
-                    voiceService, customizationStore(true), converter, () -> 0.5);
+                    Duration.ofHours(6), new AiActivityGate(), mock(ConversationContentWorkflow.class),
+                    voiceService, customizationStore(true), converter,
+                    () -> modalitySamples.getAndIncrement() == 0 ? 0.0 : 0.99, clock);
             service.start();
 
-            service.postHeartbeatActivity("First eligible update.", HeartbeatActivityContext.PERSONAL);
-            service.postHeartbeatActivity("Second eligible update.", HeartbeatActivityContext.PERSONAL);
+            service.postHeartbeatActivity("First personal update.", HeartbeatActivityContext.PERSONAL);
+            clock.setInstant(Instant.parse("2026-01-07T23:00:00Z"));
+            service.postHeartbeatActivity("Different informational update.", HeartbeatActivityContext.INFORMATIONAL);
+            assertEquals(1, modalitySamples.get());
+            clock.setInstant(Instant.parse("2026-01-08T00:00:00Z"));
+            service.postHeartbeatActivity("Daily text update.", HeartbeatActivityContext.INFORMATIONAL);
 
             verify(voiceAction).queue(any(), any());
             verify(textAction).queue(any(), any());
@@ -335,6 +429,8 @@ class DiscordStartupTests {
             verify(conversationChannel, org.mockito.Mockito.times(2)).sendMessage(payloads.capture());
             assertTrue(payloads.getAllValues().getFirst().isVoiceMessage());
             assertFalse(payloads.getAllValues().get(1).isVoiceMessage());
+            assertEquals(2, modalitySamples.get());
+            verify(voiceService).synthesize(anyString(), anyString());
         }
     }
 

@@ -33,4 +33,4 @@ User-facing delivery:
 - Return exactly `NO_PROACTIVE_MESSAGE` when there is no concise, useful update for the user.
 - Otherwise prefix the response with exactly one activity context: `PERSONAL:` for activity centred on Minerva's own interests, preferences, personality, or reflection; use `INFORMATIONAL:` for external facts, general research, RSS items, status, and routine outcomes.
 - The context describes the activity you chose, not the wording or tone of the summary. Do not select or request a delivery modality; Minerva randomly chooses voice or text, weighting personal activity more towards voice.
-- Voice choices remain limited to one accepted note every seven days. If voice is unavailable or limited, the update is delivered as text.
+- Proactive messages, whether text or voice, share a rolling seven-day minimum cooldown. Voice also has a separate rolling 24-hour limit. If voice is unavailable or its daily limit blocks the selected voice, use text only when the shared weekly cooldown allows a message; otherwise skip delivery.

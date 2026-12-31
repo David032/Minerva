@@ -26,9 +26,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,7 +42,8 @@ import java.util.function.DoubleSupplier;
 public class DiscordService {
     private static final Logger logger = LoggerFactory.getLogger(DiscordService.class);
     private static final int DISCORD_MESSAGE_LIMIT = 2_000;
-    private static final Duration VOICE_NOTE_COOLDOWN = Duration.ofDays(7);
+    private static final Duration MIN_PROACTIVE_COOLDOWN = Duration.ofDays(7);
+    private static final Duration VOICE_NOTE_COOLDOWN = Duration.ofHours(24);
     private static final double PERSONAL_VOICE_PROBABILITY = 0.70;
     private static final double INFORMATIONAL_VOICE_PROBABILITY = 0.15;
 
@@ -49,18 +51,17 @@ public class DiscordService {
     private final String conversationChannelId;
     private final String activityChannelId;
     private final String userId;
-    private final long proactiveCooldownMillis;
+    private final DiscordProactiveCooldowns proactiveCooldowns;
     private final AiActivityGate activityGate;
     private final ConversationContentWorkflow workflow;
     private final VoiceService voiceService;
     private final CustomizationStore customizationStore;
     private final VoiceMessageConverter voiceMessageConverter;
     private final DoubleSupplier modalityRandom;
+    private final Clock clock;
     private final ExecutorService messageExecutor = Executors.newSingleThreadExecutor(
             Thread.ofVirtual().name("discord-message-", 0).factory());
     private final Object proactiveLock = new Object();
-    private Instant lastProactiveAt = Instant.MIN;
-    private Instant lastVoiceNoteAt = Instant.MIN;
     private String lastProactiveMessage;
     private boolean proactiveDeliveryPending;
     private volatile String latestConversationThreadId;
@@ -86,7 +87,7 @@ public class DiscordService {
             @Value("${minerva.discord.conversation-channel-id:}") String conversationChannelId,
             @Value("${minerva.discord.activity-channel-id:}") String activityChannelId,
             @Value("${minerva.discord.user-id:}") String userId,
-            @Value("${minerva.discord.proactive-cooldown:PT6H}") Duration proactiveCooldown,
+            @Value("${minerva.discord.proactive-cooldown:PT168H}") Duration proactiveCooldown,
             AiActivityGate activityGate,
             ConversationContentWorkflow workflow,
             VoiceService voiceService,
@@ -94,7 +95,7 @@ public class DiscordService {
             VoiceMessageConverter voiceMessageConverter
     ) {
         this(token, conversationChannelId, activityChannelId, userId, proactiveCooldown, activityGate, workflow,
-                voiceService, customizationStore, voiceMessageConverter, Math::random);
+                voiceService, customizationStore, voiceMessageConverter, Math::random, Clock.systemUTC());
     }
 
     /**
@@ -105,6 +106,55 @@ public class DiscordService {
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown minimum interval between proactive heartbeat messages
+     * @param activityGate current AI activity state
+     * @param workflow shared conversation content workflow
+     * @param voiceService generates voice notes using the selected voice
+     * @param customizationStore loads the persisted voice selection and proactive messaging opt-in
+     * @param voiceMessageConverter converts TTS audio and derives Discord metadata
+     * @param modalityRandom supplies uniform samples from zero inclusive to one exclusive
+     * @param clock supplies current time for proactive cooldown tracking
+     */
+    public DiscordService(
+            String token,
+            String conversationChannelId,
+            String activityChannelId,
+            String userId,
+            Duration proactiveCooldown,
+            AiActivityGate activityGate,
+            ConversationContentWorkflow workflow,
+            VoiceService voiceService,
+            CustomizationStore customizationStore,
+            VoiceMessageConverter voiceMessageConverter,
+            DoubleSupplier modalityRandom,
+            Clock clock
+    ) {
+        this.token = token == null ? "" : token;
+        this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
+        this.activityChannelId = activityChannelId == null ? "" : activityChannelId;
+        this.userId = userId == null ? "" : userId.trim();
+        if (proactiveCooldown == null || proactiveCooldown.isNegative() || proactiveCooldown.isZero()) {
+            throw new IllegalArgumentException("Discord proactive cooldown must be a positive duration.");
+        }
+        Duration effectiveCooldown = proactiveCooldown.compareTo(MIN_PROACTIVE_COOLDOWN) < 0
+                ? MIN_PROACTIVE_COOLDOWN : proactiveCooldown;
+        this.proactiveCooldowns = new DiscordProactiveCooldowns(effectiveCooldown, VOICE_NOTE_COOLDOWN);
+        this.activityGate = activityGate;
+        this.workflow = workflow;
+        this.voiceService = voiceService;
+        this.customizationStore = customizationStore;
+        this.voiceMessageConverter = voiceMessageConverter;
+        this.modalityRandom = java.util.Objects.requireNonNull(modalityRandom, "modalityRandom");
+        this.clock = java.util.Objects.requireNonNull(clock, "clock");
+    }
+
+    /**
+     * Creates the optional Discord integration with an injectable random source for modality selection.
+     *
+     * @param token Discord bot token; blank disables the integration
+     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
+     * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
+     * @param proactiveCooldown configured minimum interval between proactive heartbeat messages
      * @param activityGate current AI activity state
      * @param workflow shared conversation content workflow
      * @param voiceService generates voice notes using the selected voice
@@ -125,20 +175,8 @@ public class DiscordService {
             VoiceMessageConverter voiceMessageConverter,
             DoubleSupplier modalityRandom
     ) {
-        this.token = token == null ? "" : token;
-        this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
-        this.activityChannelId = activityChannelId == null ? "" : activityChannelId;
-        this.userId = userId == null ? "" : userId.trim();
-        if (proactiveCooldown == null || proactiveCooldown.isNegative() || proactiveCooldown.isZero()) {
-            throw new IllegalArgumentException("Discord proactive cooldown must be a positive duration.");
-        }
-        this.proactiveCooldownMillis = proactiveCooldown.toMillis();
-        this.activityGate = activityGate;
-        this.workflow = workflow;
-        this.voiceService = voiceService;
-        this.customizationStore = customizationStore;
-        this.voiceMessageConverter = voiceMessageConverter;
-        this.modalityRandom = java.util.Objects.requireNonNull(modalityRandom, "modalityRandom");
+        this(token, conversationChannelId, activityChannelId, userId, proactiveCooldown, activityGate, workflow,
+                voiceService, customizationStore, voiceMessageConverter, modalityRandom, Clock.systemUTC());
     }
 
     /**
@@ -157,7 +195,7 @@ public class DiscordService {
             AiActivityGate activityGate,
             ConversationContentWorkflow workflow
     ) {
-        this(token, conversationChannelId, activityChannelId, "", Duration.ofHours(6),
+        this(token, conversationChannelId, activityChannelId, "", Duration.ofDays(7),
                 activityGate, workflow, null, null, null);
     }
 
@@ -199,8 +237,8 @@ public class DiscordService {
     /**
      * Reports heartbeat activity separately and randomly selects a user-facing text or voice update by activity context.
      *
-     * <p>Delivery is asynchronous so a Discord outage does not fail or delay heartbeat persistence. Voice selection
-     * is weighted by the explicit activity context and limited independently to one accepted message every seven days.</p>
+     * <p>Delivery is asynchronous so a Discord outage does not fail or delay heartbeat persistence. Text and voice
+     * share a seven-day minimum cooldown; voice also has a separate 24-hour limit.</p>
      *
      * @param result successful heartbeat response, or {@code NO_PROACTIVE_MESSAGE} when no user-facing note is useful
      */
@@ -223,11 +261,11 @@ public class DiscordService {
         if (stableMessage.equals("NO_PROACTIVE_MESSAGE") || !isProactiveMessagingEnabled()) {
             return;
         }
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         synchronized (proactiveLock) {
             if (proactiveDeliveryPending
                     || stableMessage.equals(lastProactiveMessage)
-                    || now.isBefore(lastProactiveAt.plusMillis(proactiveCooldownMillis))) {
+                    || !proactiveCooldowns.isProactiveAllowed(now)) {
                 logger.debug("Skipping repeated or cooldown-limited Discord heartbeat activity.");
                 return;
             }
@@ -243,9 +281,12 @@ public class DiscordService {
             return;
         }
         boolean voiceAvailable = voiceService != null && voiceMessageConverter != null && customizationStore != null;
-        boolean useVoice = voiceSelected && voiceAvailable && isVoiceNoteCadenceAvailable(now);
-        if (voiceSelected && !useVoice) {
-            logger.debug("Selected voice delivery is unavailable or limited; sending this heartbeat as text.");
+        boolean voiceCooldownElapsed = proactiveCooldowns.isVoiceNoteAllowed(now);
+        boolean useVoice = voiceSelected && voiceAvailable && voiceCooldownElapsed;
+        if (voiceSelected && voiceAvailable && !voiceCooldownElapsed) {
+            logger.debug("Selected voice delivery is limited; sending this heartbeat as text.");
+        } else if (voiceSelected && !voiceAvailable) {
+            logger.debug("Selected voice delivery is unavailable; sending this heartbeat as text.");
         }
         try {
             MessageChannel channel = conversationChannel();
@@ -316,12 +357,6 @@ public class DiscordService {
         }
     }
 
-    private boolean isVoiceNoteCadenceAvailable(Instant now) {
-        synchronized (proactiveLock) {
-            return !now.isBefore(lastVoiceNoteAt.plus(VOICE_NOTE_COOLDOWN));
-        }
-    }
-
     private void sendProactiveText(MessageChannel channel, String content, String result) {
         try {
             channel.sendMessage(proactiveTextPayload(content)).queue(
@@ -339,11 +374,8 @@ public class DiscordService {
     private void finishProactiveDelivery(boolean accepted, String result, boolean voiceNote) {
         synchronized (proactiveLock) {
             if (accepted) {
-                lastProactiveAt = Instant.now();
+                proactiveCooldowns.recordAcceptedAt(clock.instant(), voiceNote);
                 lastProactiveMessage = result;
-                if (voiceNote) {
-                    lastVoiceNoteAt = lastProactiveAt;
-                }
                 logger.info("Discord proactive heartbeat message accepted by Discord.");
             }
             proactiveDeliveryPending = false;
