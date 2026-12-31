@@ -194,7 +194,7 @@
         <dependency>
             <groupId>net.dv8tion</groupId>
             <artifactId>JDA</artifactId>
-            <version>6.7.0</version> <!-- replace $version with the latest version -->
+            <version>6.8.0</version> <!-- replace $version with the latest version -->
         </dependency>
         <dependency>
             <groupId>com.pi4j</groupId>
