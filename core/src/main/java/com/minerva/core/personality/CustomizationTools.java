@@ -10,7 +10,7 @@ import java.util.ArrayList;
 
 
 /**
- * Exposes bounded self-customisation settings to Minerva's assistant.
+ * Exposes bounded self-customisation settings to the assistant.
  */
 @Component
 public class CustomizationTools {
@@ -39,7 +39,7 @@ public class CustomizationTools {
     }
 
     /**
-     * Changes Minerva's supported appearance, speaking-style, and voice settings.
+     * Changes supported appearance, speaking-style, and voice settings.
      *
      * @param palette one of forest, ocean, rose, midnight, gothic, cyberpunk, futuristic, occult, grimdark, or dark; null or blank keeps the current value
      * @param layout one of compact, comfortable, or wide; null or blank keeps the current value
@@ -50,11 +50,11 @@ public class CustomizationTools {
      * @throws IllegalArgumentException if any value is unsupported
      * @throws IOException if preferences cannot be persisted
      */
-    @Tool(description = "Update Minerva's user-facing customisation when personality, interests, or the user's request support a change. "
+    @Tool(description = "Update the assistant's user-facing customisation when personality, interests, or the user's request support a change. "
             + "Use only palette forest/ocean/rose/midnight/gothic/cyberpunk/futuristic/occult/grimdark/dark, "
             + "layout compact/comfortable/wide, "
             + "typography system/serif/mono, and speakingStyle warm/direct/playful/formal. "
-            + "Use voice to select a voice ID returned by Minerva's voice choices endpoint. "
+            + "Use voice to select a voice ID returned by Resonant's voice choices endpoint. "
             + "Every argument is optional: pass null or an empty string to keep the current value. "
             + "Saved appearance settings are served to the UI and can be reset by the user.")
     public String customize(

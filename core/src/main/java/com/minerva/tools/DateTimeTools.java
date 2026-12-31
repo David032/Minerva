@@ -15,7 +15,7 @@ public class DateTimeTools {
         this.timeZone = ZoneId.of(timeZone);
     }
 
-    @Tool(description = "Get the current date and time in Minerva's configured timezone")
+    @Tool(description = "Get the current date and time in Resonant's configured timezone")
     String getCurrentDateTime() {
         return ZonedDateTime.now(timeZone).toString();
     }

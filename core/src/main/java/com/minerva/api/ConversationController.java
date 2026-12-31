@@ -9,6 +9,7 @@ import com.minerva.core.routines.RoutineTools;
 import com.minerva.core.journiv.JournivService;
 import com.minerva.core.journiv.JournivTools;
 import com.minerva.core.personality.CustomizationTools;
+import com.minerva.core.personality.IdentityTools;
 import com.minerva.core.generation.GenerationSettingsStore;
 import com.minerva.core.generation.GenerationSettingsTools;
 import com.minerva.api.personality.MediaPersonalityService;
@@ -17,6 +18,7 @@ import com.minerva.tools.DateTimeTools;
 import com.minerva.tools.RssTools;
 import com.minerva.tools.gpio.Bme280Tools;
 import com.minerva.devices.BraincraftHat;
+import com.minerva.devices.IdentityService;
 import com.minerva.advisors.BraincraftHatAdvisor;
 import com.minerva.skills.SkillImportService;
 import com.minerva.utils.FileManager;
@@ -54,6 +56,7 @@ public class ConversationController {
             DateTimeTools dateTimeTools,
             Bme280Tools bme280Tools,
             BraincraftHat braincraftHat,
+            IdentityService identityService,
             @Value("${minerva.braincraft.dotstar.led-count:3}") int dotstarLedCount,
             ReminderTools reminderTools,
             RoutineTools routineTools,
@@ -64,6 +67,7 @@ public class ConversationController {
             JournivService journivService,
             JournivTools journivTools,
             CustomizationTools customizationTools,
+            IdentityTools identityTools,
             GenerationSettingsStore generationSettingsStore,
             GenerationSettingsTools generationSettingsTools,
             DiscordMessageTools discordMessageTools,
@@ -73,9 +77,9 @@ public class ConversationController {
     ) throws IOException {
         ConversationManager.Initialize(
                 ai, sessionService, skillImportService, dateTimeTools, bme280Tools,
-                new BraincraftHatAdvisor(braincraftHat, dotstarLedCount), reminderTools, routineTools,
+                new BraincraftHatAdvisor(braincraftHat, identityService, dotstarLedCount), reminderTools, routineTools,
                 rssTools, mediaLibraryTools, personalityService, activityGate, journivService, journivTools,
-                customizationTools, generationSettingsStore, generationSettingsTools,
+                customizationTools, identityTools, generationSettingsStore, generationSettingsTools,
                 discordMessageTools, voiceService,
                 toolSearchEnabled
         );

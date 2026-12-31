@@ -18,7 +18,7 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 /**
- * Validates, curates, and persists media candidates for Minerva's interest library.
+ * Validates, curates, and persists media candidates for the assistant's interest library.
  */
 @Service
 public class MediaLibraryService {
@@ -42,7 +42,7 @@ public class MediaLibraryService {
      * @param documentFetcher fetches public PDF documents
      * @param mediaFetcher fetches public images and videos
      * @param mediaPreprocessor prepares images and videos for model analysis
-     * @param curator evaluates candidates against Minerva's interests
+     * @param curator evaluates candidates against the assistant's interests
      * @param store persists only accepted candidates
      */
     public MediaLibraryService(
@@ -64,7 +64,7 @@ public class MediaLibraryService {
     }
 
     /**
-     * Considers and, if selected by Minerva, stores an uploaded PDF, HTML document, or image.
+     * Considers and, if selected by the assistant, stores an uploaded PDF, HTML document, or image.
      *
      * @param file uploaded candidate
      * @return the curation decision and saved metadata, if accepted

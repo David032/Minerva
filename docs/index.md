@@ -1,18 +1,18 @@
 ---
 layout: page
-title: Minerva
+title: Resonant
 permalink: /
 ---
 
-Minerva is an experimental, local AI assistant designed with the Raspberry Pi 5 in mind. It favours thoughtful responses over speed and combines a Java application, local AI services, tools and Markdown skills.
+Resonant is an experimental, local AI assistant designed with the Raspberry Pi 5 in mind. It favours thoughtful responses over speed and combines a Java application, local AI services, tools and Markdown skills.
 
 ## Run with Docker Compose
 
 You need Docker Compose v2. Clone the repository with its submodules:
 
 ```sh
-git clone --recurse-submodules https://github.com/David032/Minerva.git
-cd Minerva
+git clone --recurse-submodules https://github.com/David032/Resonant.git
+cd Resonant
 ```
 
 Create a `.env` file in the project root:
@@ -21,7 +21,7 @@ Create a `.env` file in the project root:
 POSTGRES_PASSWORD=replace-with-a-long-random-password
 ```
 
-Start Minerva:
+Start Resonant:
 
 ```sh
 docker compose up -d

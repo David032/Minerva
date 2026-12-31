@@ -44,6 +44,40 @@ class HardwareConfigurationStoreTests {
         assertThrows(IOException.class, () -> new HardwareConfigurationStore(path).load());
     }
 
+    @Test
+    void preservesLegacySettingsAndUsesASeparateDefaultDotstarBrightness() throws IOException {
+        Path path = temporaryDirectory.resolve("legacy-hardware.json");
+        Files.writeString(path, """
+                {"bme280Enabled":true,"displayEnabled":false,"dotstarEnabled":true,"backlightEnabled":false}
+                """);
+
+        var settings = new HardwareConfigurationStore(path).load();
+
+        assertEquals(new HardwareConfigurationStore.Settings(true, false, true, false, 6), settings);
+    }
+
+    @Test
+    void savesDotstarBrightnessWithoutChangingBacklightState() throws IOException {
+        Path path = temporaryDirectory.resolve("hardware.json");
+        var store = new HardwareConfigurationStore(path);
+        var initial = new HardwareConfigurationStore.Settings(false, true, true, false);
+        store.save(initial);
+
+        var updated = initial.withLedBrightness(19);
+        store.save(updated);
+
+        assertEquals(19, new HardwareConfigurationStore(path).load().ledBrightness());
+        assertEquals(false, new HardwareConfigurationStore(path).load().backlightEnabled());
+    }
+
+    @Test
+    void rejectsBrightnessOutsideTheDotstarHardwareRange() {
+        var settings = new HardwareConfigurationStore.Settings(false, false, true, true);
+
+        assertThrows(IllegalArgumentException.class, () -> settings.withLedBrightness(32));
+        assertThrows(IllegalArgumentException.class, () -> settings.withLedBrightness(-1));
+    }
+
     private static HardwareConfigurationStore.Settings load(HardwareConfigurationStore store) {
         try {
             return store.load();

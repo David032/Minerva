@@ -9,7 +9,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package \
     && echo "Maven target artifacts:" \
     && ls -la /workspace/target \
-    && set -- /workspace/target/Minerva-*.jar \
+    && set -- /workspace/target/Resonant-*.jar \
     && [ "$#" -eq 1 ] \
     && [ -f "$1" ] \
     && cp "$1" /workspace/app.jar

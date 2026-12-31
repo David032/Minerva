@@ -56,7 +56,7 @@ class MemoryRecordStoreTests {
         assertEquals(MemoryRecord.UserMemoryOrigin.EXPLICIT, watched.userMemoryOrigin());
         assertEquals(MemoryRecord.UserMemoryOrigin.INFERRED, inferredMemory.userMemoryOrigin());
         assertEquals("user", watched.attribution());
-        assertEquals("Minerva", opinion.attribution());
+        assertEquals("assistant", opinion.attribution());
         assertEquals(List.of(knowledge.id(), watched.id()), opinion.evidenceRecordIds());
         String persisted = Files.readString(temporaryDirectory.resolve("typed-memory").resolve("records.json"));
         assertTrue(persisted.contains("\"kind\":\"knowledge\""));

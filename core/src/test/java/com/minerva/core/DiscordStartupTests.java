@@ -455,9 +455,9 @@ class DiscordStartupTests {
     void exposesStatusCommandResponses() {
         var listener = new DiscordListener("conversation", new AiActivityGate(), mock(ConversationContentWorkflow.class), Runnable::run);
 
-        assertTrue(listener.commandResponse("status").contains("Minerva is online"));
+        assertTrue(listener.commandResponse("status").contains("Resonant is online"));
         assertTrue(listener.commandResponse("resources").contains("JVM heap"));
-        assertEquals("Minerva is idle.", listener.commandResponse("doing"));
+        assertEquals("The assistant is idle.", listener.commandResponse("doing"));
         assertNull(listener.commandResponse("unknown"));
     }
 

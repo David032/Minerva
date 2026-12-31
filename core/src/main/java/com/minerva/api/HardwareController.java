@@ -3,6 +3,7 @@ package com.minerva.api;
 import com.minerva.devices.BraincraftHat;
 import com.minerva.devices.GpioDeviceProvider;
 import com.minerva.devices.HardwareConfigurationStore;
+import com.minerva.devices.IdentityService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -23,22 +24,26 @@ public class HardwareController {
     private final HardwareConfigurationStore configurationStore;
     private final GpioDeviceProvider deviceProvider;
     private final BraincraftHat braincraftHat;
+    private final IdentityService identityService;
 
     /**
      * Creates the hardware page and control endpoints.
      *
      * @param configurationStore persists selected devices and backlight state
      * @param deviceProvider reports which GPIO devices are currently available
-     * @param braincraftHat controls the BrainCraft HAT display backlight
+     * @param braincraftHat controls the BrainCraft HAT display backlight and Dotstar LEDs
+     * @param identityService applies saved Dotstar identity colour and brightness
      */
     public HardwareController(
             HardwareConfigurationStore configurationStore,
             GpioDeviceProvider deviceProvider,
-            BraincraftHat braincraftHat
+            BraincraftHat braincraftHat,
+            IdentityService identityService
     ) {
         this.configurationStore = configurationStore;
         this.deviceProvider = deviceProvider;
         this.braincraftHat = braincraftHat;
+        this.identityService = identityService;
     }
 
     /**
@@ -74,7 +79,8 @@ public class HardwareController {
                 braincraftHat.areDotstarsAvailable(),
                 settings.backlightEnabled(),
                 backlightAvailable,
-                backlightAvailable && braincraftHat.isBacklightEnabled());
+                backlightAvailable && braincraftHat.isBacklightEnabled(),
+                settings.ledBrightness());
     }
 
     /**
@@ -95,7 +101,8 @@ public class HardwareController {
                 selection.bme280Enabled(),
                 selection.displayEnabled(),
                 selection.dotstarEnabled(),
-                current.backlightEnabled()));
+                current.backlightEnabled(),
+                current.ledBrightness()));
         return status();
     }
 
@@ -123,6 +130,25 @@ public class HardwareController {
     }
 
     /**
+     * Persists the requested Dotstar brightness and applies the identity colour immediately when available.
+     *
+     * @param request desired APA102 brightness from 0 to 31
+     * @return updated hardware state
+     * @throws IOException if the configuration cannot be saved
+     */
+    @PostMapping("/api/hardware/led-brightness")
+    @ResponseBody
+    public HardwareStatus setLedBrightness(@RequestBody LedBrightnessRequest request) throws IOException {
+        if (request == null || request.brightness() == null) {
+            throw new IllegalArgumentException("A Dotstar brightness value is required.");
+        }
+        var current = configurationStore.load();
+        configurationStore.save(current.withLedBrightness(request.brightness()));
+        identityService.applySavedIdentity();
+        return status();
+    }
+
+    /**
      * Returns a client error for an invalid hardware control request.
      *
      * @param exception the validation failure
@@ -135,7 +161,7 @@ public class HardwareController {
     }
 
     /**
-     * User-selected GPIO devices applied when Minerva next starts.
+     * User-selected GPIO devices applied when Resonant next starts.
      *
      * @param bme280Enabled whether the BME280 should be opened
      * @param displayEnabled whether the BrainCraft display should be opened
@@ -153,6 +179,14 @@ public class HardwareController {
     }
 
     /**
+     * Requested Dotstar LED brightness.
+     *
+     * @param brightness APA102 brightness from 0 to 31
+     */
+    public record LedBrightnessRequest(Integer brightness) {
+    }
+
+    /**
      * Saved hardware selections and the devices available in the current process.
      *
      * @param bme280Enabled whether the BME280 is selected for startup
@@ -164,6 +198,7 @@ public class HardwareController {
      * @param backlightEnabled desired saved backlight state
      * @param backlightAvailable whether the backlight is currently controllable
      * @param backlightOn whether the currently available backlight is on
+     * @param ledBrightness saved APA102 Dotstar brightness from 0 to 31
      */
     public record HardwareStatus(
             boolean bme280Enabled,
@@ -174,7 +209,8 @@ public class HardwareController {
             boolean dotstarAvailable,
             boolean backlightEnabled,
             boolean backlightAvailable,
-            boolean backlightOn
+            boolean backlightOn,
+            int ledBrightness
     ) {
     }
 

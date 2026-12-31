@@ -3,7 +3,7 @@ package com.minerva.api.library;
 import java.time.Instant;
 
 /**
- * Public metadata for one media item accepted into Minerva's interest library.
+ * Public metadata for one media item accepted into the assistant's interest library.
  *
  * @param id stable library identifier
  * @param title display title

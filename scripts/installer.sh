@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Downloads the production Compose configuration and starts Minerva in the target directory.
+# Downloads the production Compose configuration and starts Resonant in the target directory.
 set -euo pipefail
 
-readonly RAW_BASE="https://raw.githubusercontent.com/David032/Minerva/refs/heads/dev"
+readonly RAW_BASE="https://raw.githubusercontent.com/David032/Resonant/refs/heads/dev"
 readonly PROD_FILE="prod-compose.yaml"
 readonly ENV_EXAMPLE=".env.example"
 
@@ -239,5 +239,5 @@ compose -f "$PROD_FILE" config --quiet
 echo "Starting the production deployment..."
 compose -f "$PROD_FILE" up -d
 compose -f "$PROD_FILE" ps
-echo "Minerva is running. Deployment files: $TARGET_DIR"
-echo "Open http://localhost:8080; see https://github.com/David032/Minerva/blob/dev/docs/reference.md for optional integrations."
+echo "Resonant is running. Deployment files: $TARGET_DIR"
+echo "Open http://localhost:8080; see https://github.com/David032/Resonant/blob/dev/docs/reference.md for optional integrations."

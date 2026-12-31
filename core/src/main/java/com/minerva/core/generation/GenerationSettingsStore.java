@@ -28,7 +28,7 @@ public class GenerationSettingsStore {
     private final Path path;
 
     /**
-     * Creates the store at Minerva's local generation settings path.
+     * Creates the store at Resonant's local generation settings path.
      *
      * @param fileManager resolves the local settings path
      */

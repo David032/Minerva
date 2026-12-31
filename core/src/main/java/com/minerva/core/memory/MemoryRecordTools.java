@@ -35,7 +35,7 @@ public class MemoryRecordTools {
     }
 
     /**
-     * Records a sourced external claim, not a user's experience or Minerva's opinion.
+     * Records a sourced external claim, not a user's experience or the assistant's opinion.
      *
      * @param subject subject of the sourced claim
      * @param claim concise claim supported by the source
@@ -64,13 +64,13 @@ public class MemoryRecordTools {
      * @return saved typed record as JSON
      * @throws IOException if the store cannot be read or written
      */
-    @Tool(description = "Save a user-attributed memory separately from facts and Minerva opinions. Set origin to explicit or inferred, and supply an ISO-8601 event time only when known; use an empty string when unknown.")
+    @Tool(description = "Save a user-attributed memory separately from facts and assistant opinions. Set origin to explicit or inferred, and supply an ISO-8601 event time only when known; use an empty string when unknown.")
     public String recordUserMemory(String subject, String claim, String origin, String eventAt) throws IOException {
         return GSON.toJson(store.recordUserMemory(subject, claim, origin, eventAt));
     }
 
     /**
-     * Records a revisable Minerva assessment linked to existing typed evidence.
+     * Records a revisable assistant assessment linked to existing typed evidence.
      *
      * @param subject subject of the assessment
      * @param claim concise current assessment
@@ -79,7 +79,7 @@ public class MemoryRecordTools {
      * @return saved opinion as JSON
      * @throws IOException if the store cannot be read or written
      */
-    @Tool(description = "Save a separate, revisable Minerva opinion only when requested or useful for future conversations. Cite one or more existing typed record IDs; provide the current opinion ID to revise it, or an empty string for a new opinion.")
+    @Tool(description = "Save a separate, revisable assistant opinion only when requested or useful for future conversations. Cite one or more existing typed record IDs; provide the current opinion ID to revise it, or an empty string for a new opinion.")
     public String recordMinervaOpinion(String subject, String claim, List<String> evidenceRecordIds,
                                        String supersedesOpinionId) throws IOException {
         return GSON.toJson(store.recordOpinion(subject, claim, evidenceRecordIds, supersedesOpinionId));

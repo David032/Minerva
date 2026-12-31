@@ -54,7 +54,7 @@ public class PersonalityImportJobService {
      *
      * @param repository persisted job lifecycle and results
      * @param personalityService existing batch and ZIP processing workflows
-     * @param fileManager Minerva's persistent uploads directory
+     * @param fileManager Resonant's persistent uploads directory
      * @param executor single-worker background executor
      */
     public PersonalityImportJobService(

@@ -25,7 +25,7 @@ class ReleaseVersionTests(unittest.TestCase):
   <modelVersion>4.0.0</modelVersion>
   <parent><version>4.2.0</version></parent>
   <groupId>com.minerva</groupId>
-  <artifactId>Minerva</artifactId>
+  <artifactId>Resonant</artifactId>
   <version>0.5.2-SNAPSHOT</version>
   <dependencies><dependency><version>1.2.3</version></dependency></dependencies>
 </project>

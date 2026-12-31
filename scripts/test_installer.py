@@ -201,7 +201,7 @@ stat() {
 
         failing_environment = self.environment.copy()
         failing_environment["FAIL_DOWNLOAD"] = (
-            "https://raw.githubusercontent.com/David032/Minerva/refs/heads/dev/prod-compose.yaml"
+            "https://raw.githubusercontent.com/David032/Resonant/refs/heads/dev/prod-compose.yaml"
         )
         result = self._run_installer(environment=failing_environment)
         self.assertNotEqual(0, result.returncode)
@@ -217,7 +217,7 @@ stat() {
         result = self._run_installer(environment=failing_environment)
 
         self.assertNotEqual(0, result.returncode)
-        self.assertNotIn("Minerva is running", result.stdout)
+        self.assertNotIn("Resonant is running", result.stdout)
         self.assertEqual(
             ["compose -f prod-compose.yaml config --quiet"],
             (self.target / "compose").read_text(encoding="utf-8").splitlines(),

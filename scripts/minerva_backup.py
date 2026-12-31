@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and restore local Minerva backups for Docker Compose deployments."""
+"""Create and restore local Resonant backups for Docker Compose deployments."""
 
 import argparse
 import hashlib
@@ -405,7 +405,7 @@ def main(argv=None):
             print(f"Backup restored: {result}")
         return 0
     except (BackupError, OSError) as error:
-        print(f"Minerva backup error: {error}", file=sys.stderr)
+        print(f"Resonant backup error: {error}", file=sys.stderr)
         return 1
 
 

@@ -25,7 +25,7 @@ public class ReminderTools {
     /**
      * Creates a persistent one-time reminder.
      *
-     * @param time ISO-8601 date/time in Minerva's configured zone or with an explicit offset
+     * @param time ISO-8601 date/time in Resonant's configured zone or with an explicit offset
      * @param message reminder text
      * @return confirmation including the scheduled time and reminder identifier
      */

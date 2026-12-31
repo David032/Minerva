@@ -15,7 +15,7 @@ import java.nio.file.NoSuchFileException;
 import java.time.Instant;
 
 /**
- * Loads and executes the user-configured heartbeat instructions when Minerva is idle.
+ * Loads and executes the user-configured heartbeat instructions when Resonant is idle.
  */
 @Service
 public class HeartbeatService {
@@ -35,7 +35,7 @@ public class HeartbeatService {
      * Creates a heartbeat service.
      *
      * @param activityGate gate shared with foreground AI requests
-     * @param fileManager Minerva local data paths
+     * @param fileManager Resonant local data paths
      * @param assistant heartbeat-specific assistant operation
      * @param journivService optional Journiv activity recorder
      * @param routineRunner executes one eligible managed routine

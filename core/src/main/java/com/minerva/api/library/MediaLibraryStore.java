@@ -23,7 +23,7 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 /**
- * Stores accepted media and metadata in Minerva's persistent data directory.
+ * Stores accepted media and metadata in Resonant's persistent data directory.
  */
 @Component
 public class MediaLibraryStore {
@@ -33,7 +33,7 @@ public class MediaLibraryStore {
     private boolean indexDirty = true;
 
     /**
-     * Creates a store in the configured Minerva data directory.
+     * Creates a store in the configured Resonant data directory.
      *
      * @param fileManager resolves the persistent library directory
      * @param index rebuildable metadata projection

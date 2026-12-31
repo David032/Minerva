@@ -7,6 +7,7 @@ import com.minerva.api.personality.InterestMemoryStore;
 import com.minerva.core.AiActivityGate;
 import com.minerva.core.HeartbeatMemoryStore;
 import com.minerva.core.personality.CustomizationStore;
+import com.minerva.core.personality.IdentityStore;
 import com.minerva.core.personality.AboutProfileService;
 import com.minerva.core.personality.PersonalityPromptStore;
 import org.junit.jupiter.api.Tag;
@@ -54,9 +55,10 @@ class AboutProfileServiceTests {
         var media = mock(MediaLibraryStore.class);
         when(media.page(10, null)).thenReturn(new MediaLibraryPage(List.of(new MediaLibraryItem(
                 "media-id", "Botanical print", null, "image/png", "print.png",
-                Instant.parse("2026-10-01T09:00:00Z"), "Matches Minerva's visual interests.")), null));
+                Instant.parse("2026-10-01T09:00:00Z"), "Matches the assistant's visual interests.")), null));
         var store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
-        var service = new AboutProfileService(builder, new AiActivityGate(), store, personality,
+        var identity = new IdentityStore(temporaryDirectory.resolve("identity.json"));
+        var service = new AboutProfileService(builder, new AiActivityGate(), store, identity, personality,
                 interests, activity, media);
 
         var first = service.loadPage();
@@ -90,7 +92,8 @@ class AboutProfileServiceTests {
         AiActivityGate gate = new AiActivityGate();
         var store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
         store.saveBiography("The previous biography.", "old-source-digest");
-        var service = new AboutProfileService(builder, gate, store, personality, interests, activity, media);
+        var identity = new IdentityStore(temporaryDirectory.resolve("identity.json"));
+        var service = new AboutProfileService(builder, gate, store, identity, personality, interests, activity, media);
 
         assertTrue(gate.tryRunHeartbeat(() -> {
             var page = CompletableFuture.supplyAsync(() -> {

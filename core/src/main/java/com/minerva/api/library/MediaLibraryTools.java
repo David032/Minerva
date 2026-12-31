@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Exposes Minerva's curated media library to the assistant as tools.
+ * Exposes the assistant's curated media library as tools.
  */
 @Component
 public class MediaLibraryTools {
@@ -29,18 +29,18 @@ public class MediaLibraryTools {
      * @return whether the item was selected and, if so, its saved metadata
      * @throws IOException if fetching, analysis, or persistence fails
      */
-    @Tool(description = "Consider a public PDF, webpage, image, or video URL for Minerva's interest library. The item is stored only if the curation step accepts it.")
+    @Tool(description = "Consider a public PDF, webpage, image, or video URL for the assistant's interest library. The item is stored only if the curation step accepts it.")
     public MediaLibraryService.Submission considerMediaUrl(String url) throws IOException {
         return service.submitUrl(url);
     }
 
     /**
-     * Lists items already accepted into Minerva's library.
+     * Lists items already accepted into the assistant's library.
      *
      * @return saved item metadata
      * @throws IOException if saved metadata cannot be read
      */
-    @Tool(description = "List media items Minerva has already selected for its interest library.")
+    @Tool(description = "List media items the assistant has already selected for its interest library.")
     public List<MediaLibraryItem> listLibraryItems() throws IOException {
         return service.listItems();
     }
@@ -52,19 +52,19 @@ public class MediaLibraryTools {
      * @return saved metadata and extracted text
      * @throws IOException if saved metadata cannot be read
      */
-    @Tool(description = "Retrieve the metadata and extracted text for one item in Minerva's interest library.")
+    @Tool(description = "Retrieve the metadata and extracted text for one item in the assistant's interest library.")
     public MediaLibraryDetails retrieveLibraryItem(String id) throws IOException {
         return service.getDetails(id);
     }
 
     /**
-     * Removes one item from Minerva's library.
+     * Removes one item from the assistant's library.
      *
      * @param id item UUID from the library list
      * @return confirmation that the item was removed
      * @throws IOException if saved data cannot be removed
      */
-    @Tool(description = "Remove an item from Minerva's interest library by its item UUID.")
+    @Tool(description = "Remove an item from the assistant's interest library by its item UUID.")
     public String removeLibraryItem(String id) throws IOException {
         if (!service.deleteItem(id)) {
             return "The media library item was not found.";

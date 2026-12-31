@@ -1,7 +1,7 @@
 package com.minerva.core;
 
 /**
- * Executes the instructions in the configured heartbeat file using Minerva's assistant.
+ * Executes the instructions in the configured heartbeat file using the assistant.
  */
 @FunctionalInterface
 public interface HeartbeatAssistant {
