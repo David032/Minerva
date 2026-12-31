@@ -5,7 +5,7 @@ const customizationOptions = {
     typography: new Set(["system", "serif", "mono"])
 };
 let proactiveMessagingSavePending = false;
-const assistantTitleTemplate = document.title;
+const companionTitleTemplate = document.title;
 
 async function applyResonantCustomization() {
     try {
@@ -140,16 +140,16 @@ async function applyAssistantIdentity() {
         const name = typeof identity.displayName === "string" && identity.displayName
             ? identity.displayName
             : "????????";
-        document.querySelectorAll("[data-assistant-name]").forEach(element => {
+        document.querySelectorAll("[data-companion-name]").forEach(element => {
             element.textContent = name;
         });
-        document.querySelectorAll("[data-assistant-name-label]").forEach(element => {
-            element.textContent = element.dataset.assistantNameLabel.replaceAll("{name}", name);
+        document.querySelectorAll("[data-companion-name-label]").forEach(element => {
+            element.textContent = element.dataset.companionNameLabel.replaceAll("{name}", name);
         });
-        document.querySelectorAll("[data-assistant-name-placeholder]").forEach(element => {
-            element.placeholder = element.dataset.assistantNamePlaceholder.replaceAll("{name}", name);
+        document.querySelectorAll("[data-companion-name-placeholder]").forEach(element => {
+            element.placeholder = element.dataset.companionNamePlaceholder.replaceAll("{name}", name);
         });
-        document.title = assistantTitleTemplate.replaceAll("????????", name);
+        document.title = companionTitleTemplate.replaceAll("????????", name);
         if (typeof identity.colour === "string" && /^#[\da-fA-F]{6}$/.test(identity.colour)) {
             document.documentElement.style.setProperty("--identity-color", identity.colour);
         }
@@ -184,7 +184,7 @@ async function applyAssistantIdentity() {
             status.className = "notice error";
             status.textContent = "The saved identity could not be loaded.";
         }
-        console.error("Could not load the saved assistant identity", error);
+        console.error("Could not load the saved companion identity", error);
     }
 }
 
@@ -208,7 +208,7 @@ async function saveAssistantIdentity(url, payload, status) {
     } catch (error) {
         status.className = "notice error";
         status.textContent = error.message || "Could not save identity settings.";
-        console.error("Could not save the assistant identity", error);
+        console.error("Could not save the companion identity", error);
     }
 }
 

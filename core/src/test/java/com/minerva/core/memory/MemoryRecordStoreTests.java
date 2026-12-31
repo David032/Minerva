@@ -56,14 +56,19 @@ class MemoryRecordStoreTests {
         assertEquals(MemoryRecord.UserMemoryOrigin.EXPLICIT, watched.userMemoryOrigin());
         assertEquals(MemoryRecord.UserMemoryOrigin.INFERRED, inferredMemory.userMemoryOrigin());
         assertEquals("user", watched.attribution());
-        assertEquals("assistant", opinion.attribution());
+        assertEquals("companion", opinion.attribution());
         assertEquals(List.of(knowledge.id(), watched.id()), opinion.evidenceRecordIds());
-        String persisted = Files.readString(temporaryDirectory.resolve("typed-memory").resolve("records.json"));
+        Path recordsPath = temporaryDirectory.resolve("typed-memory").resolve("records.json");
+        String persisted = Files.readString(recordsPath);
         assertTrue(persisted.contains("\"kind\":\"knowledge\""));
         assertTrue(persisted.contains("\"kind\":\"user_memory\""));
         assertTrue(persisted.contains("\"kind\":\"minerva_opinion\""));
         assertEquals(legacyContent, Files.readString(legacyMemory));
         assertFalse(Files.readString(legacyMemory).contains("knowledge"));
+
+        Files.writeString(recordsPath, persisted.replace("\"attribution\":\"companion\"",
+                "\"attribution\":\"assistant\""));
+        assertTrue(new MemoryRecordStore(temporaryDirectory).search("arrival").contains(opinion));
     }
 
     @Test

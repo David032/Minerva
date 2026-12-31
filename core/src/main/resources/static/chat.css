@@ -220,7 +220,7 @@ body {
     border-bottom-right-radius: 5px;
 }
 
-.message.assistant {
+.message.companion {
     align-self: flex-start;
     background: #f1f2ee;
     border-bottom-left-radius: 5px;
@@ -523,7 +523,7 @@ body[data-palette] .composer button {
     background: var(--accent-colour);
 }
 
-body[data-palette] .message.assistant,
+body[data-palette] .message.companion,
 body[data-palette] .reminders button,
 body[data-palette] .composer .attach-button {
     color: var(--text-colour);

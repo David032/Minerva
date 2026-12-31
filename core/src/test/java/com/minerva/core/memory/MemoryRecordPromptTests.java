@@ -23,7 +23,7 @@ class MemoryRecordPromptTests {
         assertTrue(prompt.contains("knowledge"));
         assertTrue(prompt.contains("user_memory"));
         assertTrue(prompt.contains("minerva_opinion"));
-        assertTrue(prompt.contains("Never combine the user's experience, the user's opinion, sourced facts, and the assistant's assessment into one memory."));
+        assertTrue(prompt.contains("Never combine the user's experience, the user's opinion, sourced facts, and the companion's assessment into one memory."));
         assertFalse(prompt.contains("Rewatching the TV show Legion"));
     }
 

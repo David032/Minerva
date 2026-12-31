@@ -10,7 +10,7 @@ import java.util.ArrayList;
 
 
 /**
- * Exposes bounded self-customisation settings to the assistant.
+ * Exposes bounded self-customisation settings to the companion.
  */
 @Component
 public class CustomizationTools {
@@ -18,7 +18,7 @@ public class CustomizationTools {
     private final VoiceService voiceService;
 
     /**
-     * Creates the assistant customisation tool.
+     * Creates the companion customisation tool.
      *
      * @param store persists supported preferences
      * @param voiceService validates selected voice identifiers
@@ -30,7 +30,7 @@ public class CustomizationTools {
     }
 
     /**
-     * Creates the assistant customisation tool without remote voice validation, for isolated tests.
+     * Creates the companion customisation tool without remote voice validation, for isolated tests.
      *
      * @param store persists supported preferences
      */
@@ -50,7 +50,7 @@ public class CustomizationTools {
      * @throws IllegalArgumentException if any value is unsupported
      * @throws IOException if preferences cannot be persisted
      */
-    @Tool(description = "Update the assistant's user-facing customisation when personality, interests, or the user's request support a change. "
+    @Tool(description = "Update the companion's user-facing customisation when personality, interests, or the user's request support a change. "
             + "Use only palette forest/ocean/rose/midnight/gothic/cyberpunk/futuristic/occult/grimdark/dark, "
             + "layout compact/comfortable/wide, "
             + "typography system/serif/mono, and speakingStyle warm/direct/playful/formal. "

@@ -50,7 +50,7 @@ public class JournivService {
      *
      * @param kind interaction type
      * @param request user input, or an empty string for a heartbeat
-     * @param response assistant response
+     * @param response companion response
      */
     public void record(String kind, String request, String response) {
         if (!settings.enabled() || response == null || response.isBlank()) {

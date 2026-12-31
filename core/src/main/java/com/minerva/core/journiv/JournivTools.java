@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
- * Read-only assistant access to Resonant's Journiv entries.
+ * Read-only companion access to Resonant's Journiv entries.
  */
 @Component
 public class JournivTools {

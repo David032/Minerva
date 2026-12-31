@@ -8,7 +8,7 @@ Resonant is a small set of cooperating services. Docker Compose provides the def
 
 ## Services
 
-- **Core** is the Java web application. It serves the user interface and API, coordinates assistant requests, and supplies tools, advisors and imported Markdown skills.
+- **Core** is the Java web application. It serves the user interface and API, coordinates companion requests, and supplies tools, advisors and imported Markdown skills.
 - **PostgreSQL** stores application records, including chat and reminder data. User-managed media, skills, personality settings and other files are kept in Resonant's data directory.
 - **Ollama** runs the configured language model locally and is the default model endpoint for the core service.
 - **Voice** is the companion service built from the `SimpleVoice` submodule.
@@ -17,7 +17,7 @@ The development Compose file builds the core and voice images from the checked-o
 
 ## Data flow
 
-The browser communicates with Core over HTTP on port 8080. Core uses PostgreSQL for structured application data, Ollama for local model requests and Voice for speech functionality. Assistant tools can use local data or optional external integrations when configured.
+The browser communicates with Core over HTTP on port 8080. Core uses PostgreSQL for structured application data, Ollama for local model requests and Voice for speech functionality. Companion tools can use local data or optional external integrations when configured.
 
 Resonant's user-managed files are stored under `/MinervaOS` in the core data volume. Database data, Ollama models and voice caches use separate volumes, so removing one service's data does not require deleting the others.
 

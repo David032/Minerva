@@ -39,6 +39,6 @@ public class RoutineRun {
     public Instant getFinishedAt() { return finishedAt; }
     /** @return RUNNING, SUCCEEDED, FAILED, TIMED_OUT or INTERRUPTED */
     public String getStatus() { return status; }
-    /** @return bounded assistant response or failure description */
+    /** @return bounded companion response or failure description */
     public String getOutcome() { return outcome; }
 }

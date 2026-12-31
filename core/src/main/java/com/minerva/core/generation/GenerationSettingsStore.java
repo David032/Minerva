@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Persists validated Ollama sampling settings used by future assistant requests.
+ * Persists validated Ollama sampling settings used by future companion requests.
  */
 @Component
 public class GenerationSettingsStore {

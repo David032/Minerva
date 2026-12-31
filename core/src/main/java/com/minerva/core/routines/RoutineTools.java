@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/** Assistant tools for managing and inspecting recurring routines. */
+/** Companion tools for managing and inspecting recurring routines. */
 @Component
 public class RoutineTools {
     private final RoutineService service;

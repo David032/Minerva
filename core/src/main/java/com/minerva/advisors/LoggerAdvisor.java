@@ -11,7 +11,7 @@ import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import reactor.core.publisher.Flux;
 
 /**
- * Logs the current user message and the assistant's completed response.
+ * Logs the current user message and the companion's completed response.
  * Message text can contain sensitive information and is written to the application log.
  * Streamed responses are logged with a bounded prefix without changing the emitted stream.
  */
@@ -64,7 +64,7 @@ public class LoggerAdvisor implements CallAdvisor, StreamAdvisor {
                                 && Character.isHighSurrogate(response.charAt(response.length() - 1))) {
                             response.setLength(response.length() - 1);
                         }
-                        logger.info("Assistant response: {}{}", response, truncated[0] ? " [truncated]" : "");
+                        logger.info("Companion response: {}{}", response, truncated[0] ? " [truncated]" : "");
                     });
         });
     }
@@ -76,7 +76,7 @@ public class LoggerAdvisor implements CallAdvisor, StreamAdvisor {
     private void logResponse(ChatClientResponse chatClientResponse) {
         String text = responseText(chatClientResponse);
         if (text != null) {
-            logger.info("Assistant response: {}", text);
+            logger.info("Companion response: {}", text);
         }
     }
 

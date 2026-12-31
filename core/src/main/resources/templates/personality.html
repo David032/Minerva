@@ -13,10 +13,10 @@
         <div>
             <p class="eyebrow">RESONANT · PERSONALISATION</p>
             <h1>Identity and personality</h1>
-            <p class="intro">Shape the assistant's identity and share media for it to learn from your guidance.</p>
+            <p class="intro">Shape the companion's identity and share media for it to learn from your guidance.</p>
         </div>
         <nav class="header-links">
-            <a href="/about">About the assistant</a>
+            <a href="/about">About the companion</a>
             <a href="/personality/interests">Manage interests</a>
             <a href="/">Back to chat</a>
         </nav>
@@ -27,7 +27,7 @@
 
     <section class="card">
         <h2>Personal identity</h2>
-        <p class="hint">The assistant chooses its own name only when its stable personality and interests support one. Current personal name: <strong data-assistant-name>????????</strong>. Resonant is the software name, not the assistant's personal name.</p>
+        <p class="hint">The companion chooses its own name only when its stable personality and interests support one. Current personal name: <strong data-companion-name>????????</strong>. Resonant is the software name, not the companion's personal name.</p>
         <form id="identity-form">
             <label for="identity-name">Personal name</label>
             <input id="identity-name" name="name" type="text" maxlength="64" placeholder="????????" autocomplete="off">
@@ -53,7 +53,7 @@
 
     <section class="card">
         <h2>Appearance and speaking style</h2>
-        <p class="hint">The assistant can make these bounded changes as its personality develops. Settings are saved locally and can be reset here.</p>
+        <p class="hint">The companion can make these bounded changes as its personality develops. Settings are saved locally and can be reset here.</p>
         <form action="/personality/customization" method="post">
             <label for="palette">Colour palette</label>
             <select id="palette" name="palette">
@@ -120,7 +120,7 @@
             <label for="guidance">Optional PDF or HTML guidance</label>
             <textarea id="guidance" name="guidance" rows="3" maxlength="2000"
                       placeholder="For example: You like this style, but dislike the busy colors."></textarea>
-            <p class="hint">There is no per-file 10 MB limit; the total upload request is limited to 1 GB. Choose a file or image link, not both. If you leave the image comment blank, the assistant will describe the image first. HTML scripts are not run; only eligible referenced media is fetched.</p>
+            <p class="hint">There is no per-file 10 MB limit; the total upload request is limited to 1 GB. Choose a file or image link, not both. If you leave the image comment blank, the companion will describe the image first. HTML scripts are not run; only eligible referenced media is fetched.</p>
             <button type="submit">Analyze and update personality</button>
         </form>
     </section>
@@ -134,7 +134,7 @@
             <label for="articleComment">What did you think about it?</label>
             <textarea id="articleComment" name="articleComment" rows="3" maxlength="2000"
                       placeholder="For example: I enjoyed its thoughtful approach to urban gardens."></textarea>
-            <p class="hint">The assistant reads public HTML articles only. Article text is treated as untrusted content; your comment guides the preference update.</p>
+            <p class="hint">The companion reads public HTML articles only. Article text is treated as untrusted content; your comment guides the preference update.</p>
             <button type="submit">Analyze article and update personality</button>
         </form>
     </section>

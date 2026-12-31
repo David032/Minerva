@@ -38,7 +38,7 @@ class GpioConfiguration {
     }
 
     /**
-     * Creates the BME280 tools for assistant tool registration.
+     * Creates the BME280 tools for companion tool registration.
      *
      * @param provider the configured GPIO device provider
      * @return the BME280 tool facade

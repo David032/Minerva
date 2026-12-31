@@ -192,7 +192,7 @@ class DiscordListenerTests {
                 listener.onMessageReceived(messageEvent);
                 assertTrue(entered.await(5, TimeUnit.SECONDS));
                 listener.onSlashCommandInteraction(commandEvent);
-                verify(commandEvent).reply("The assistant is idle.");
+                verify(commandEvent).reply("The companion is idle.");
                 verify(reply).setEphemeral(true);
                 verify(reply).queue();
             } finally {

@@ -51,7 +51,7 @@ class AboutPageTests {
                 List.of(new HeartbeatMemoryStore.HeartbeatEntry(
                         Instant.parse("2026-11-20T10:00:00Z").toString(), "SUCCEEDED", 1, "Reviewed a garden article.")),
                 List.of(new MediaLibraryItem("id", "Botanical print", null, "image/png", "print.png",
-                        Instant.parse("2026-11-20T09:00:00Z"), "Reflects the assistant's style.")),
+                        Instant.parse("2026-11-20T09:00:00Z"), "Reflects the companion's style.")),
                 false,
                 "source-digest",
                 "source-digest"));

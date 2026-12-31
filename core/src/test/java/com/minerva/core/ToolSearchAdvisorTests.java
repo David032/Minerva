@@ -77,7 +77,7 @@ class ToolSearchAdvisorTests {
         var longTermMemory = AutoMemoryToolsAdvisor.builder().memoriesRootDirectory(memories.toString()).build();
         var advisors = ConversationManager.withToolSearch(new Advisor[]{memory, longTermMemory}, true);
         ChatClient client = ChatClient.builder(model).defaultAdvisors(advisors)
-                .defaultSystem("You are an assistant.").defaultTools(new WeatherTools(), new ClockTools()).build();
+                .defaultSystem("You are an companion.").defaultTools(new WeatherTools(), new ClockTools()).build();
 
         assertEquals("sunny at noon", request(client, "foreground"));
         assertEquals(5, calls.get());
@@ -151,9 +151,9 @@ class ToolSearchAdvisorTests {
             return text("done");
         });
         ChatClient first = ChatClient.builder(model).defaultAdvisors(advisors)
-                .defaultSystem("Assistant").defaultTools(new WeatherTools()).build();
+                .defaultSystem("Companion").defaultTools(new WeatherTools()).build();
         ChatClient rebuilt = ChatClient.builder(model).defaultAdvisors(advisors)
-                .defaultSystem("Assistant").defaultTools(new ClockTools()).build();
+                .defaultSystem("Companion").defaultTools(new ClockTools()).build();
 
         assertEquals("done", request(first, "foreground"));
         assertEquals("done", request(rebuilt, "foreground"));
@@ -165,7 +165,7 @@ class ToolSearchAdvisorTests {
     private static ChatClient client(ChatModel model, boolean searchEnabled, Object... tools) {
         return ChatClient.builder(model)
                 .defaultAdvisors(ConversationManager.withToolSearch(new Advisor[0], searchEnabled))
-                .defaultSystem("You are an assistant.")
+                .defaultSystem("You are an companion.")
                 .defaultTools(tools)
                 .build();
     }

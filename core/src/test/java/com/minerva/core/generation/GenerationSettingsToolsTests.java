@@ -18,7 +18,7 @@ class GenerationSettingsToolsTests {
     Path temporaryDirectory;
 
     @Test
-    void assistantCanAdjustOneValueAndPreserveTheOther() throws IOException {
+    void companionCanAdjustOneValueAndPreserveTheOther() throws IOException {
         GenerationSettingsStore store = new GenerationSettingsStore(temporaryDirectory.resolve("settings.json"));
         GenerationSettingsTools tools = new GenerationSettingsTools(store);
 

@@ -41,10 +41,10 @@ class HeartbeatRobustnessTests {
                 .toolCallbackResolver(MissingToolFallbackResolver.withFallback(name -> null))
                 .resolutionFallbackEnabled(true)
                 .build();
-        var assistant = AssistantMessage.builder()
+        var companion = AssistantMessage.builder()
                 .toolCalls(List.of(new AssistantMessage.ToolCall("1", "function", "MemoryView", "{}")))
                 .build();
-        var response = new ChatResponse(List.of(new Generation(assistant)));
+        var response = new ChatResponse(List.of(new Generation(companion)));
 
         var result = manager.executeToolCalls(new Prompt("hello", ToolCallingChatOptions.builder().build()), response);
 

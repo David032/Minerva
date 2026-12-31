@@ -7,14 +7,14 @@ import java.time.ZoneId;
 import java.util.UUID;
 
 /**
- * Exposes reminder operations as tools callable by the conversational assistant.
+ * Exposes reminder operations as tools callable by the conversational companion.
  */
 @Component
 public class ReminderTools {
     private final ReminderService reminderService;
 
     /**
-     * Creates assistant tools backed by persistent reminder operations.
+     * Creates companion tools backed by persistent reminder operations.
      *
      * @param reminderService reminder lifecycle service
      */

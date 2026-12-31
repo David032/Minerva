@@ -7,14 +7,14 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 
 /**
- * Exposes bounded top-k and top-p self-adjustment to the assistant.
+ * Exposes bounded top-k and top-p self-adjustment to the companion.
  */
 @Component
 public class GenerationSettingsTools {
     private final GenerationSettingsStore store;
 
     /**
-     * Creates the assistant generation-settings tool.
+     * Creates the companion generation-settings tool.
      *
      * @param store persists validated Ollama sampling settings
      */

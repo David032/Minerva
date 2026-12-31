@@ -37,7 +37,7 @@ class MediaLibraryStoreTests {
         var store = new MediaLibraryStore(tempDirectory, index);
         MediaLibraryItem saved = store.save(
                 "A thoughtful article", "https://example.com/article", "text/plain",
-                "article.txt", "Extracted article text", "Relevant to the assistant's interests", content);
+                "article.txt", "Extracted article text", "Relevant to the companion's interests", content);
 
         var restored = new MediaLibraryStore(tempDirectory, index);
 

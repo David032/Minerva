@@ -71,7 +71,7 @@ public class DiscordService {
      * Creates the optional Discord integration.
      *
      * @param token Discord bot token; blank disables the integration
-     * @param conversationChannelId channel allowed to exchange messages and commands with the assistant
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown minimum interval between proactive heartbeat messages
@@ -102,7 +102,7 @@ public class DiscordService {
      * Creates the optional Discord integration with an injectable random source for modality selection.
      *
      * @param token Discord bot token; blank disables the integration
-     * @param conversationChannelId channel allowed to exchange messages and commands with the assistant
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown minimum interval between proactive heartbeat messages
@@ -151,7 +151,7 @@ public class DiscordService {
      * Creates the optional Discord integration with an injectable random source for modality selection.
      *
      * @param token Discord bot token; blank disables the integration
-     * @param conversationChannelId channel allowed to exchange messages and commands with the assistant
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
      * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
      * @param proactiveCooldown configured minimum interval between proactive heartbeat messages

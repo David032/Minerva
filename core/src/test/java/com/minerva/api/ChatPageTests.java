@@ -57,7 +57,7 @@ class ChatPageTests {
                 .andExpect(content().string(containsString("action=\"/rss/addRssFeed\"")))
                 .andExpect(content().string(containsString("id=\"media-candidate-form\"")))
                 .andExpect(content().string(containsString("id=\"media-library-items\"")))
-                .andExpect(content().string(containsString("Manage RSS feeds and the media the assistant chooses to keep.")))
+                .andExpect(content().string(containsString("Manage RSS feeds and the media the companion chooses to keep.")))
                 .andExpect(content().string(containsString("name=\"title\"")))
                 .andExpect(content().string(containsString("name=\"url\"")))
                 .andExpect(content().string(containsString("id=\"rss-feed-status\"")))

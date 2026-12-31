@@ -20,19 +20,19 @@ Upload a PDF, HTML page or image at `/personality`, or provide a public image UR
 
 HTML references to public images, GIFs and videos can be processed with size and time limits. Private-network and localhost URLs are rejected. The Docker image includes FFmpeg for video frame extraction; when running directly on a host, FFmpeg must be on `PATH`.
 
-Resonant stores interest tags and a separate personality prompt in its local data directory. The assistant can update validated palettes, layout, typography, speaking style and the selected SimpleVoice voice. Review or reset settings at `/personality`; available voices are shown from `GET /voices` through Resonant's `/api/voices` endpoint. Audio replies use the persisted voice selection. The generated `/about` biography reflects saved personality and interests, selected library media and recent local heartbeat activity; it refreshes when those sources change and can replace manual biography edits.
+Resonant stores interest tags and a separate personality prompt in its local data directory. The companion can update validated palettes, layout, typography, speaking style and the selected SimpleVoice voice. Review or reset settings at `/personality`; available voices are shown from `GET /voices` through Resonant's `/api/voices` endpoint. Audio replies use the persisted voice selection. The generated `/about` biography reflects saved personality and interests, selected library media and recent local heartbeat activity; it refreshes when those sources change and can replace manual biography edits.
 
-Open `/generation-settings` to adjust the persisted Ollama top-k and top-p sampling values. Changes apply to the next foreground or heartbeat model request without restarting Resonant; the assistant can also make bounded changes and the page can restore the Ollama defaults.
+Open `/generation-settings` to adjust the persisted Ollama top-k and top-p sampling values. Changes apply to the next foreground or heartbeat model request without restarting Resonant; the companion can also make bounded changes and the page can restore the Ollama defaults.
 
 Imports start after they are saved. If the worker queue rejects a job, queued jobs are retried every 10 seconds by default; set `MINERVA_PERSONALITY_IMPORT_POLL_INTERVAL` to a positive number of milliseconds to change the delay. Queued and interrupted imports are recovered on startup. A busy worker, unavailable database or delayed scheduler can delay processing.
 
 Available palettes include Gothic, Cyberpunk, Futuristic, Occult, Grimdark, Dark, Forest, Ocean, Rose and Midnight.
 
-The assistant's personal identity is separate from the Resonant product name. Its name is shown as `????????` until it chooses and saves one based on stable personality evidence; pronouns may remain unset or use a supported/custom choice. Users can review or reset its name, pronouns and identity colour at `/personality`. Identity settings are stored in `memories/identity.json`; existing `customization.json`, `MINERVA_DATA_DIR` and `/MinervaOS` data are preserved.
+The companion's personal identity is separate from the Resonant product name. Its name is shown as `????????` until it chooses and saves one based on stable personality evidence; pronouns may remain unset or use a supported/custom choice. Users can review or reset its name, pronouns and identity colour at `/personality`. Identity settings are stored in `memories/identity.json`; existing `customization.json`, `MINERVA_DATA_DIR` and `/MinervaOS` data are preserved.
 
 The Hardware page has a separate 0–31 Dotstar brightness control. It applies the saved identity colour when LEDs are available and does not change the BrainCraft display backlight.
 
-Base and heartbeat instructions discourage flattery and exaggerated agreement. The assistant asks questions when intent is materially ambiguous or clarification would materially improve the result, not by default.
+Base and heartbeat instructions discourage flattery and exaggerated agreement. The companion asks questions when intent is materially ambiguous or clarification would materially improve the result, not by default.
 
 ## Interest media library
 
@@ -40,7 +40,7 @@ Open `/library` to manage RSS feeds and Resonant's AI-curated media library. Sub
 
 The REST API accepts one `url` or `file` field at `POST /api/library`. An accepted candidate returns HTTP 201; a rejected candidate returns HTTP 200 with `accepted: false`; remote download failures return HTTP 502. Use `GET /api/library` to list items, `GET /api/library/{id}` for metadata and extracted text, `GET /api/library/{id}/content` to download content, and `DELETE /api/library/{id}` to remove an item.
 
-For bounded listings, use `GET /api/library/page?limit=20` (limit 1-100, default 20). Pass the response's `nextCursor` as the `cursor` parameter for the next page until it is null. Items are newest first, with UUIDs breaking timestamp ties. Pages are not snapshots: items added before the current cursor appear when starting from the first page, and deleted items disappear. The unbounded list endpoint and assistant list tool still return all items.
+For bounded listings, use `GET /api/library/page?limit=20` (limit 1-100, default 20). Pass the response's `nextCursor` as the `cursor` parameter for the next page until it is null. Items are newest first, with UUIDs breaking timestamp ties. Pages are not snapshots: items added before the current cursor appear when starting from the first page, and deleted items disappear. The unbounded list endpoint and companion list tool still return all items.
 
 Library files remain authoritative. Resonant rebuilds a PostgreSQL metadata index from them at startup and after an interrupted update, including after a backup restore. Startup reports invalid metadata or missing content. Do not edit library files while Resonant is running, and run only one instance against the library and database.
 
@@ -52,7 +52,7 @@ Accepted files and provenance are stored under `library` in Resonant's persisten
 
 Open `/skills` to import a ZIP archive or public HTTPS ZIP/Git repository. Sources may contain one skill at the root or multiple nested skill directories. Each skill's `SKILL.md` needs `name` and `description` fields in YAML front matter. ZIP uploads are limited to 10 MB. Imports reject unsafe archives, local/private network URLs and name collisions without replacing existing skills. Imported skills are available immediately.
 
-The assistant can also find and install skills using its import tool. It uses web search when `BRAVE_API_KEY` is configured; otherwise, provide a source URL. Treat imported skill instructions as third-party content.
+The companion can also find and install skills using its import tool. It uses web search when `BRAVE_API_KEY` is configured; otherwise, provide a source URL. Treat imported skill instructions as third-party content.
 
 ## Reminders
 
@@ -64,13 +64,13 @@ The server checks for due reminders every 5 seconds by default. Set `MINERVA_REM
 
 ## Heartbeat and routines
 
-Resonant can run a scheduled assistant check using `heartbeat.md` in the root of its data directory (`MINERVA_DATA_DIR`, or `~/MinervaOS` by default). By default, it checks at the top of each UTC hour. A missing or empty file is ignored. If an AI request is active at a scheduled tick, that tick is skipped rather than queued.
+Resonant can run a scheduled companion check using `heartbeat.md` in the root of its data directory (`MINERVA_DATA_DIR`, or `~/MinervaOS` by default). By default, it checks at the top of each UTC hour. A missing or empty file is ignored. If an AI request is active at a scheduled tick, that tick is skipped rather than queued.
 
 Set `MINERVA_HEARTBEAT_ENABLED=false` to disable the heartbeat, or use `MINERVA_HEARTBEAT_CRON` and `MINERVA_HEARTBEAT_ZONE` to change its schedule. The heartbeat is stateless: each run starts without conversation history, and logs an approximate request-size breakdown. Model calls are retried at most 3 times (`SPRING_AI_RETRY_MAX_ATTEMPTS`) with short backoff, and the HTTP read timeout defaults to 30 minutes (`SPRING_HTTP_CLIENTS_READ_TIMEOUT`). A running heartbeat holds the exclusive AI activity slot; new AI requests receive a busy message and can be retried after it finishes.
 
 Ask Resonant to create, list, inspect, update, enable or disable a recurring routine, or to show its recent execution history. Definitions and outcomes are stored in PostgreSQL and included in database backups. Each enabled routine uses the heartbeat schedule; at most one routine is attempted per idle tick, choosing the least recently attempted first. Busy ticks are skipped. Disabling the heartbeat also disables routine execution.
 
-The default limit is 50 routines, including disabled ones (`minerva.routines.max-count`, 1-1000). Names are limited to 200 characters and instructions to 4,000. The assistant has up to 120 seconds per routine (`minerva.routines.timeout-seconds`, 1-600); timeouts and exceptions are recorded, and the latest 20 outcomes are available through the history tool. A successful outcome means the assistant returned a response, not that every requested action succeeded. The normal heartbeat is skipped on a routine timeout.
+The default limit is 50 routines, including disabled ones (`minerva.routines.max-count`, 1-1000). Names are limited to 200 characters and instructions to 4,000. The companion has up to 120 seconds per routine (`minerva.routines.timeout-seconds`, 1-600); timeouts and exceptions are recorded, and the latest 20 outcomes are available through the history tool. A successful outcome means the companion returned a response, not that every requested action succeeded. The normal heartbeat is skipped on a routine timeout.
 
 Cancellation is cooperative: a timed-out tool or model call may ignore interruption and continue in the background. Further routines and heartbeats are skipped while that worker remains active. Routine timeouts do not bound the separate normal heartbeat. Use trusted, bounded instructions and tools. Run only one Resonant instance against a database; routine selection and restart recovery are not coordinated across instances. Execution history is retained without automatic deletion.
 
@@ -86,4 +86,4 @@ The status command reports the host operating system and application uptime. Res
 
 ## Tool search
 
-Tool search is enabled by default. Set `MINERVA_TOOL_SEARCH_ENABLED=false` in the environment or Compose `.env` file and restart Resonant to disable it; when enabled it lets the assistant and heartbeat discover tools on demand using a local keyword index. This can reduce the tool definitions sent to the model, but requires the configured model to search for and call tools reliably; keyword searches can miss relevant tools. If tools stop working, set it to `false` and restart to restore the normal tool-calling path. Resonant does not automatically retry failed tool calls because a tool may already have performed an action.
+Tool search is enabled by default. Set `MINERVA_TOOL_SEARCH_ENABLED=false` in the environment or Compose `.env` file and restart Resonant to disable it; when enabled it lets the companion and heartbeat discover tools on demand using a local keyword index. This can reduce the tool definitions sent to the model, but requires the configured model to search for and call tools reliably; keyword searches can miss relevant tools. If tools stop working, set it to `false` and restart to restore the normal tool-calling path. Resonant does not automatically retry failed tool calls because a tool may already have performed an action.

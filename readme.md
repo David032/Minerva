@@ -1,9 +1,9 @@
 # Resonant
 
-Resonant is an experimental, local AI assistant designed for the Raspberry Pi 5. It favours thoughtful responses over speed and combines a core Java application, local AI services, tools and Markdown skills.
+Resonant is an experimental, local AI companion designed for the Raspberry Pi 5. It favours thoughtful responses over speed and combines a core Java application, local AI services, tools and Markdown skills.
 
 ## Highlights
-* Configurable interests and knowledge. The assistant can use user-provided media, links and items to develop its interests and preferences.
+* Configurable interests and knowledge. The companion can use user-provided media, links and items to develop its interests and preferences.
 * Personal identity and customisation. It may choose its own name and pronouns from stable personality evidence; its appearance, speaking style and identity colour are independently configurable.
 * A generated About page based on saved interests and activity.
 * Optional heartbeat activity for research and saved RSS feeds, controlled by local instructions.

@@ -50,7 +50,7 @@ public class JournivEvent {
      * @param kind activity type
      * @param account destination server and account
      * @param requestText user input, or blank for a heartbeat
-     * @param responseText assistant response
+     * @param responseText companion response
      */
     public JournivEvent(Instant occurredAt, LocalDate journalDate, String kind, String account,
                         String requestText, String responseText) {

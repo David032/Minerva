@@ -110,8 +110,8 @@ public class IdentityStore {
         String pronouns = identity.pronouns().isBlank()
                 ? "No pronouns are set; do not assume any pronouns."
                 : identity.pronouns();
-        return prompt.replace("{{assistant_name}}", identity.displayName())
-                .replace("{{assistant_pronouns}}", pronouns)
+        return prompt.replace("{{companion_name}}", identity.displayName())
+                .replace("{{companion_pronouns}}", pronouns)
                 + "\n\n# Personal identity\n"
                 + "The software product is named Resonant; that is not your personal name. Your saved personal name is "
                 + identity.displayName() + ". Your saved pronouns are "

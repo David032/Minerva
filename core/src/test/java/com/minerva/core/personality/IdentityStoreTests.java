@@ -88,10 +88,10 @@ class IdentityStoreTests {
         var store = new IdentityStore(temporaryDirectory.resolve("identity.json"));
 
         String unnamedPrompt = store.appendIdentity(
-                "You are {{assistant_name}}; pronouns: {{assistant_pronouns}}.");
+                "You are {{companion_name}}; pronouns: {{companion_pronouns}}.");
         store.save("Rowan", "", "#123456");
         String namedPrompt = store.appendIdentity(
-                "You are {{assistant_name}}; pronouns: {{assistant_pronouns}}.");
+                "You are {{companion_name}}; pronouns: {{companion_pronouns}}.");
 
         assertTrue(unnamedPrompt.startsWith("You are ????????; pronouns: No pronouns are set"));
         assertTrue(unnamedPrompt.contains("Never use Resonant as your personal name."));

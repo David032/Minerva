@@ -36,7 +36,7 @@ public class DiscordListener extends ListenerAdapter {
     /**
      * Creates a listener scoped to one conversation channel.
      *
-     * @param conversationChannelId channel allowed to exchange messages and commands with the assistant
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param activityGate current AI activity state
      * @param workflow shared content workflow
      * @param messageExecutor worker for potentially long-running conversation processing
@@ -49,7 +49,7 @@ public class DiscordListener extends ListenerAdapter {
     /**
      * Creates a listener scoped to one conversation channel and its threads.
      *
-     * @param conversationChannelId channel allowed to exchange messages and commands with the assistant
+     * @param conversationChannelId channel allowed to exchange messages and commands with the companion
      * @param proactiveUserId configured user whose recent thread can receive proactive messages
      * @param activityGate current AI activity state
      * @param workflow shared content workflow
@@ -84,7 +84,7 @@ public class DiscordListener extends ListenerAdapter {
                     .addCommands(
                             Commands.slash("status", "Show Resonant and device status"),
                             Commands.slash("resources", "Show JVM resource usage"),
-                            Commands.slash("doing", "Show what the assistant is doing")
+                            Commands.slash("doing", "Show what the companion is doing")
                     )
                     .queue(
                             ignored -> logger.info("Discord slash commands registered."),
@@ -223,7 +223,7 @@ public class DiscordListener extends ListenerAdapter {
         return switch (command) {
             case "status" -> statusResponse();
             case "resources" -> resourcesResponse();
-            case "doing" -> "The assistant is " + activityGate.currentActivity() + ".";
+            case "doing" -> "The companion is " + activityGate.currentActivity() + ".";
             default -> null;
         };
     }

@@ -55,7 +55,7 @@ class AboutProfileServiceTests {
         var media = mock(MediaLibraryStore.class);
         when(media.page(10, null)).thenReturn(new MediaLibraryPage(List.of(new MediaLibraryItem(
                 "media-id", "Botanical print", null, "image/png", "print.png",
-                Instant.parse("2026-10-01T09:00:00Z"), "Matches the assistant's visual interests.")), null));
+                Instant.parse("2026-10-01T09:00:00Z"), "Matches the companion's visual interests.")), null));
         var store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
         var identity = new IdentityStore(temporaryDirectory.resolve("identity.json"));
         var service = new AboutProfileService(builder, new AiActivityGate(), store, identity, personality,

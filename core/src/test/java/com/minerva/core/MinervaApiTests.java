@@ -148,8 +148,8 @@ public class MinervaApiTests {
                 .expectBody(String.class)
                 .value(body -> {
                     assert body != null;
-                    Assertions.assertTrue(body.contains("Shape the assistant&#39;s personality")
-                            || body.contains("Shape the assistant's personality"));
+                    Assertions.assertTrue(body.contains("Shape the companion&#39;s personality")
+                            || body.contains("Shape the companion's personality"));
                     Assertions.assertTrue(body.contains("multipart/form-data"));
                     Assertions.assertTrue(body.contains("/personality/upload"));
                     Assertions.assertTrue(body.contains("Personality prompt"));

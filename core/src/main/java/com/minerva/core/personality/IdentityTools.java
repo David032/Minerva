@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.Objects;
 
 /**
- * Provides the assistant with a bounded tool for saving its personal identity.
+ * Provides the companion with a bounded tool for saving its personal identity.
  */
 @Component
 public class IdentityTools {

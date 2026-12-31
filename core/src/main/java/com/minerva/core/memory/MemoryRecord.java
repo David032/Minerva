@@ -20,7 +20,7 @@ import java.util.List;
  * @param uncertainty uncertainty note for external knowledge
  * @param userMemoryOrigin whether a user memory is explicit or inferred
  * @param eventAt time of the remembered event, when known
- * @param evidenceRecordIds typed records supporting an assistant opinion
+ * @param evidenceRecordIds typed records supporting an companion opinion
  * @param supersedesOpinionId prior opinion revised by this opinion
  * @param supersededByOpinionId newer opinion that supersedes this opinion
  */

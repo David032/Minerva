@@ -111,20 +111,20 @@ public class ConversationManager {
     /// @param builder The ChatClient.Builder used to build the AI chat client.
     /// @param sessionService The SessionService used for managing user sessions.
     /// @param skillImportService service used to load and refresh imported skills.
-    /// @param dateTimeTools date/time tools exposed to the assistant.
-    /// @param bme280Tools environmental sensor tools exposed to the assistant.
+    /// @param dateTimeTools date/time tools exposed to the companion.
+    /// @param bme280Tools environmental sensor tools exposed to the companion.
     /// @param braincraftHatAdvisor advisor for direct BrainCraft HAT LED control.
-    /// @param reminderTools reminder tools exposed to the assistant.
-    /// @param routineTools recurring routine tools exposed to the assistant.
-    /// @param rssTools RSS tools exposed to the assistant.
-    /// @param mediaLibraryTools curated media-library tools exposed to the assistant.
-    /// @param personalityService personality image workflow exposed to the assistant.
+    /// @param reminderTools reminder tools exposed to the companion.
+    /// @param routineTools recurring routine tools exposed to the companion.
+    /// @param rssTools RSS tools exposed to the companion.
+    /// @param mediaLibraryTools curated media-library tools exposed to the companion.
+    /// @param personalityService personality image workflow exposed to the companion.
     /// @param activityGate gate shared by foreground requests and the heartbeat.
     /// @param journivService activity recorder for the optional Journiv integration.
     /// @param journivTools read-only journal tools.
-    /// @param identityTools bounded personal identity tool exposed to the assistant.
+    /// @param identityTools bounded personal identity tool exposed to the companion.
     /// @param generationSettingsStore supplies current Ollama sampling settings for each request.
-    /// @param generationSettingsTools bounded generation-settings tool exposed to the assistant.
+    /// @param generationSettingsTools bounded generation-settings tool exposed to the companion.
     /// @param voiceService transcribes audio and synthesises replies with the selected voice.
     /// @param toolSearchEnabled whether to progressively discover tools.
     /// @throws IOException If an I/O error occurs while reading the prompt files.
@@ -192,7 +192,7 @@ public class ConversationManager {
         activeAdvisors = withToolSearch(activeAdvisors, toolSearchEnabled);
         heartbeatAdvisors = withToolSearch(heartbeatAdvisors, toolSearchEnabled);
         if (toolSearchEnabled) {
-            logger.info("Tool search is enabled for assistant and heartbeat conversations.");
+            logger.info("Tool search is enabled for companion and heartbeat conversations.");
         }
         activeTools = new Object[] {
                 ShellTools.builder().build(),
@@ -335,7 +335,7 @@ public class ConversationManager {
     /**
      * Wraps annotated tools, callbacks and providers for foreground and heartbeat activity logging.
      *
-     * @param tools assistant tools, callbacks or callback providers
+     * @param tools companion tools, callbacks or callback providers
      * @return callbacks with their definitions and metadata preserved
      */
     static ToolCallback[] loggingCallbacks(Object[] tools) {
@@ -431,7 +431,7 @@ public class ConversationManager {
      *
      * @param instructions contents of the configured heartbeat file
      * @param run identifies and tracks this heartbeat's tool invocations
-     * @return assistant response
+     * @return companion response
      */
     public static String sendHeartbeat(String instructions, HeartbeatRun run) {
         String system = currentPrompt() + "\n\n" + HEARTBEAT_SYSTEM_PROMPT;

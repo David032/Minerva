@@ -4,7 +4,7 @@ title: Resonant
 permalink: /
 ---
 
-Resonant is an experimental, local AI assistant designed with the Raspberry Pi 5 in mind. It favours thoughtful responses over speed and combines a Java application, local AI services, tools and Markdown skills.
+Resonant is an experimental, local AI companion designed with the Raspberry Pi 5 in mind. It favours thoughtful responses over speed and combines a Java application, local AI services, tools and Markdown skills.
 
 ## Run with Docker Compose
 

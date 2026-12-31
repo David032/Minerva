@@ -14,8 +14,8 @@
     <header class="chat-header">
         <div class="brand-mark" aria-hidden="true">R</div>
         <div>
-            <h1 data-assistant-name>????????</h1>
-            <p>Resonant local assistant</p>
+            <h1 data-companion-name>????????</h1>
+            <p>Resonant local companion</p>
         </div>
         <nav class="chat-links" aria-label="Resonant pages">
             <a th:href="@{/personality}">Customize</a>
@@ -57,9 +57,9 @@
     </section>
 
     <form id="message-form" class="composer">
-        <label class="visually-hidden" for="message-input" data-assistant-name-label="Message {name}">Message ????????</label>
+        <label class="visually-hidden" for="message-input" data-companion-name-label="Message {name}">Message ????????</label>
         <textarea id="message-input" name="message" rows="1" placeholder="Message ????????..."
-                  data-assistant-name-placeholder="Message {name}..."></textarea>
+                  data-companion-name-placeholder="Message {name}..."></textarea>
         <input id="image-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
         <button id="attach-image-button" type="button" class="attach-button" aria-label="Attach an image">+</button>
         <button id="send-button" type="submit" aria-label="Send message">
