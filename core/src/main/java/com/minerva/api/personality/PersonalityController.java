@@ -1,6 +1,7 @@
 package com.minerva.api.personality;
 
 import com.minerva.core.personality.CustomizationStore;
+import com.minerva.voice.VoiceService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,7 @@ public class PersonalityController {
     private final MediaPersonalityService service;
     private final RemoteArticleFetcher articleFetcher;
     private final CustomizationStore customizationStore;
+    private final VoiceService voiceService;
 
     /**
      * Creates the controller backed by the personality workflow service.
@@ -29,15 +31,18 @@ public class PersonalityController {
      * @param service performs media analysis and persists personality preferences
      * @param articleFetcher retrieves and extracts public HTML articles
      * @param customizationStore persists validated appearance and style preferences
+     * @param voiceService validates newly selected voice IDs
      */
     public PersonalityController(
             MediaPersonalityService service,
             RemoteArticleFetcher articleFetcher,
-            CustomizationStore customizationStore
+            CustomizationStore customizationStore,
+            VoiceService voiceService
     ) {
         this.service = service;
         this.articleFetcher = articleFetcher;
         this.customizationStore = customizationStore;
+        this.voiceService = voiceService;
     }
 
     @ModelAttribute
@@ -327,6 +332,7 @@ public class PersonalityController {
      * @param layout selected content layout
      * @param typography selected typeface
      * @param speakingStyle selected speaking style
+     * @param voice selected voice service identifier
      * @param model view model for feedback
      * @return the personality template
      * @throws IOException if preferences cannot be saved or reloaded
@@ -337,12 +343,20 @@ public class PersonalityController {
             @RequestParam String layout,
             @RequestParam String typography,
             @RequestParam String speakingStyle,
+            @RequestParam(defaultValue = "") String voice,
             Model model
     ) throws IOException {
         try {
+            String currentVoice = customizationStore.load().voice();
+            String selectedVoice = voice.isBlank() ? currentVoice : voice;
+            if (!selectedVoice.equals(currentVoice)
+                    && !voiceService.supportsVoice(selectedVoice)) {
+                throw new IllegalArgumentException("Choose a voice ID returned by SimpleVoice.");
+            }
             model.addAttribute("customization",
-                    customizationStore.saveSettings(palette, layout, typography, speakingStyle));
-            model.addAttribute("success", "Appearance and speaking style saved.");
+                    customizationStore.saveSettings(palette, layout, typography, speakingStyle,
+                            selectedVoice));
+            model.addAttribute("success", "Appearance, speaking style, and voice saved.");
         } catch (IllegalArgumentException | IOException e) {
             model.addAttribute("error", e.getMessage());
         }

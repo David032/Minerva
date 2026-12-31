@@ -2,6 +2,7 @@ package com.minerva.api.personality;
 
 import com.minerva.core.personality.PersonalityPromptStore;
 import com.minerva.core.personality.CustomizationStore;
+import com.minerva.voice.VoiceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -135,7 +136,8 @@ class MediaPersonalityWorkflowIntegrationTests {
         ThymeleafViewResolver viewResolver = new ThymeleafViewResolver();
         viewResolver.setTemplateEngine(templateEngine);
         mockMvc = MockMvcBuilders.standaloneSetup(new PersonalityController(
-                        service, articleFetcher, new CustomizationStore(tempDirectory.resolve("customization.json"))))
+                        service, articleFetcher, new CustomizationStore(tempDirectory.resolve("customization.json")),
+                        mock(VoiceService.class)))
                 .setViewResolvers(viewResolver)
                 .build();
     }

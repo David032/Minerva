@@ -9,6 +9,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
 import com.minerva.core.personality.CustomizationStore;
+import com.minerva.voice.VoiceService;
 
 import java.io.IOException;
 import java.util.List;
@@ -39,6 +40,9 @@ class PersonalityPageTests {
     private CustomizationStore customizationStore;
 
     @MockitoBean
+    private VoiceService voiceService;
+
+    @MockitoBean
     private JdbcChatMemoryRepository jdbcChatMemoryRepository;
 
     @org.junit.jupiter.api.BeforeEach
@@ -62,6 +66,7 @@ class PersonalityPageTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"occult\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"grimdark\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"dark\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"voice\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/about")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("imageUrl")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"imageFiles\"")))
@@ -77,9 +82,10 @@ class PersonalityPageTests {
     }
 
     @Test
-    void savesOnlyValidatedAppearanceAndSpeakingStyleSettings() throws Exception {
+    void savesOnlyValidatedAppearanceSpeakingStyleAndVoiceSettings() throws Exception {
         when(service.loadPrompt()).thenReturn("");
-        when(customizationStore.saveSettings("ocean", "wide", "serif", "formal"))
+        when(customizationStore.saveSettings("ocean", "wide", "serif", "formal",
+                CustomizationStore.DEFAULT_VOICE))
                 .thenReturn(new CustomizationStore.Preferences("ocean", "wide", "serif", "formal", "", ""));
 
         mockMvc.perform(multipart("/personality/customization")
@@ -88,10 +94,12 @@ class PersonalityPageTests {
                         .param("typography", "serif")
                         .param("speakingStyle", "formal"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Appearance and speaking style saved.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Appearance, speaking style, and voice saved.")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"ocean\" selected")));
 
-        verify(customizationStore).saveSettings("ocean", "wide", "serif", "formal");
+        verify(customizationStore).saveSettings("ocean", "wide", "serif", "formal",
+                CustomizationStore.DEFAULT_VOICE);
     }
 
     @Test

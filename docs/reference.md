@@ -17,6 +17,9 @@ Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`; the same value is pas
 | `DISCORD_TOKEN` | Optional Discord bot token. |
 | `DISCORD_CHANNEL_ID` | Discord text channel where Minerva accepts messages and slash commands. |
 | `DISCORD_ACTIVITY_CHANNEL_ID` | Optional Discord text channel for heartbeat results and user-requested messages. |
+| `DISCORD_USER_ID` | Numeric Discord user ID required for proactive heartbeat mentions. |
+| `DISCORD_PROACTIVE_COOLDOWN` | Minimum interval between proactive heartbeat messages; defaults to `PT6H`. |
+| `VOICE_SERVICE_URL` | SimpleVoice base URL used for English voice choices, transcription, and speech synthesis. |
 | `JOURNIV_URL`, `JOURNIV_EMAIL`, `JOURNIV_PASSWORD` | Optional Journiv connection settings. |
 
 ## Optional integrations
@@ -35,11 +38,11 @@ To connect Minerva to a Discord server:
 
 1. Create an application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). On its Bot page, enable the privileged **Message Content Intent** and obtain the bot token.
 2. Use the application's OAuth2 URL generator to invite the bot with the `bot` and `applications.commands` scopes and permission to view channels, read message history and send messages in the channels you want it to use.
-3. Set `DISCORD_TOKEN` and `DISCORD_CHANNEL_ID` in the Compose `.env` file. Optionally set `DISCORD_ACTIVITY_CHANNEL_ID` to a separate text channel, then apply the configuration with `docker compose up -d core` (add `-f prod-compose.yaml` after `compose` for production).
+3. Set `DISCORD_TOKEN` and `DISCORD_CHANNEL_ID` in the Compose `.env` file. Set `DISCORD_ACTIVITY_CHANNEL_ID` and your numeric `DISCORD_USER_ID` to enable proactive heartbeat mentions. Optionally set `DISCORD_PROACTIVE_COOLDOWN` (an ISO-8601 duration, default `PT6H`), then apply the configuration with `docker compose up -d core` (add `-f prod-compose.yaml` after `compose` for production).
 
-Leave `DISCORD_TOKEN` unset or blank to disable Discord. Minerva ignores messages outside `DISCORD_CHANNEL_ID`; slash commands only run in that channel and otherwise return a private channel-use notice. Heartbeat activity and explicitly requested outbound messages are sent only when `DISCORD_ACTIVITY_CHANNEL_ID` is configured. Keep the token secret and reset it in the Developer Portal if it is exposed.
+Leave `DISCORD_TOKEN` unset or blank to disable Discord. Minerva ignores messages outside `DISCORD_CHANNEL_ID`; slash commands only run in that channel and otherwise return a private channel-use notice. Explicitly requested outbound messages require `DISCORD_ACTIVITY_CHANNEL_ID`. Proactive heartbeat messages additionally require a valid numeric `DISCORD_USER_ID`; each message explicitly mentions that recipient and is sent as a native voice message when synthesis, FFmpeg conversion and voice metadata validation succeed, otherwise as text. A cooldown and duplicate-message guard prevent repeated proactive posts. Keep the token secret and reset it in the Developer Portal if it is exposed.
 
-Commands are registered globally after Discord reports that the bot is ready. Check the `core` logs for `Discord slash commands registered` or a registration error; Discord may take time to show global command changes. If commands are missing, check the bot was installed in the server with `applications.commands`, and check the server's integration settings and channel permissions allow members to use application commands. If heartbeat messages are missing, check the activity channel ID is a text channel visible to the bot and that it can send messages there, including channel-specific overrides. Check the logs for an unavailable channel or delivery error. Only non-blank successful heartbeat responses are sent: skipped or failed runs do not produce a Discord message. Discord delivery is best-effort and is not retried.
+Commands are registered globally after Discord reports that the bot is ready. Check the `core` logs for `Discord slash commands registered` or a registration error; Discord may take time to show global command changes. If commands are missing, check the bot was installed in the server with `applications.commands`, and check the server's integration settings and channel permissions allow members to use application commands. If proactive heartbeat messages are missing, check that the activity channel is a text channel visible to the bot, that the numeric `DISCORD_USER_ID` is valid, and that the bot can send messages there, including channel-specific overrides. Check the logs for an unavailable channel or delivery error. Heartbeat runs that are skipped, fail, return `NO_PROACTIVE_MESSAGE`, or are inside the configured cooldown do not post a message. Discord delivery is best-effort and is not retried.
 
 ### Journiv
 

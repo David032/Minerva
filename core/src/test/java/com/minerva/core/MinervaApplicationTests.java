@@ -88,9 +88,10 @@ class MinervaApplicationTests {
     @Test
     @Disabled("Audio needs more thinking")
     void audioInteraction() throws IOException {
-        var responseFile = ConversationManager.audioProcessing("src/test/resources/test_audio.wav");
-        assertThat(responseFile, notNullValue());
-        assertThat(responseFile.exists(), is(true));
+        var responseAudio = ConversationManager.audioProcessing("src/test/resources/test_audio.wav");
+        assertThat(responseAudio, notNullValue());
+        assertThat(responseAudio.bytes().length, is(greaterThan(0)));
+        assertThat(responseAudio.contentType().getType(), is("audio"));
     }
 
 }
