@@ -20,6 +20,8 @@ import com.minerva.skills.SkillImportTools;
 import com.minerva.core.personality.PersonalityPromptStore;
 import com.minerva.core.personality.CustomizationStore;
 import com.minerva.core.personality.CustomizationTools;
+import com.minerva.core.memory.MemoryRecordStore;
+import com.minerva.core.memory.MemoryRecordTools;
 import com.minerva.utils.Directory;
 import com.minerva.utils.FileManager;
 import com.minerva.voice.VoiceService;
@@ -153,6 +155,8 @@ public class ConversationManager {
         AutoMemoryTools memoryTools = AutoMemoryTools.builder()
                 .memoriesDir(pathToMemories)
                 .build();
+        MemoryRecordTools memoryRecordTools = new MemoryRecordTools(
+                new MemoryRecordStore(FileManager.getInstance()));
 
         TodoWriteTool todoTool = TodoWriteTool.builder().build();
 
@@ -179,6 +183,7 @@ public class ConversationManager {
                 GrepTool.builder().build(),
                 GlobTool.builder().build(),
                 memoryTools,
+                memoryRecordTools,
                 todoTool,
                 new SkillImportTools(skillImportService),
                 dateTimeTools,
