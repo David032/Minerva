@@ -100,7 +100,7 @@ class HeartbeatServiceTests {
 
         verify(assistant).run(eq("Check the latest system status"), any());
         verify(journivService).record("heartbeat", "", "Checked the status");
-        verify(discordService).postHeartbeatActivity("Checked the status", false);
+        verify(discordService).postHeartbeatActivity("Checked the status", HeartbeatActivityContext.INFORMATIONAL);
         var saved = heartbeatMemoryStore.loadRecent(1).getFirst();
         assertTrue(saved.status().equals("SUCCEEDED"));
         assertTrue(saved.outcome().equals("Checked the status"));
@@ -109,15 +109,15 @@ class HeartbeatServiceTests {
     }
 
     @Test
-    void onlyExplicitVoiceNoteMarkerSelectsHeartbeatVoiceDelivery() throws IOException {
+    void stripsAndCarriesExplicitPersonalActivityContext() throws IOException {
         Path heartbeatFile = temporaryDirectory.resolve("heartbeat.md");
         Files.writeString(heartbeatFile, "Check something");
         when(fileManager.getHeartbeatFilePath()).thenReturn(heartbeatFile);
-        when(assistant.run(eq("Check something"), any())).thenReturn("VOICE_NOTE: A useful update.");
+        when(assistant.run(eq("Check something"), any())).thenReturn("PERSONAL: A useful update.");
 
         assertTrue(service.runIfIdle());
 
-        verify(discordService).postHeartbeatActivity("A useful update.", true);
+        verify(discordService).postHeartbeatActivity("A useful update.", HeartbeatActivityContext.PERSONAL);
         verify(journivService).record("heartbeat", "", "A useful update.");
         assertTrue(heartbeatMemoryStore.loadRecent(1).getFirst().outcome().equals("A useful update."));
     }

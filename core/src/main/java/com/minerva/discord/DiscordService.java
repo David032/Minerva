@@ -2,6 +2,7 @@ package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
+import com.minerva.core.HeartbeatActivityContext;
 import com.minerva.core.personality.CustomizationStore;
 import com.minerva.voice.VoiceService;
 import jakarta.annotation.PreDestroy;
@@ -31,6 +32,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.DoubleSupplier;
 
 /**
  * Owns Minerva's optional Discord connection and its configured activity destination.
@@ -40,6 +42,8 @@ public class DiscordService {
     private static final Logger logger = LoggerFactory.getLogger(DiscordService.class);
     private static final int DISCORD_MESSAGE_LIMIT = 2_000;
     private static final Duration VOICE_NOTE_COOLDOWN = Duration.ofDays(7);
+    private static final double PERSONAL_VOICE_PROBABILITY = 0.70;
+    private static final double INFORMATIONAL_VOICE_PROBABILITY = 0.15;
 
     private final String token;
     private final String conversationChannelId;
@@ -51,6 +55,7 @@ public class DiscordService {
     private final VoiceService voiceService;
     private final CustomizationStore customizationStore;
     private final VoiceMessageConverter voiceMessageConverter;
+    private final DoubleSupplier modalityRandom;
     private final ExecutorService messageExecutor = Executors.newSingleThreadExecutor(
             Thread.ofVirtual().name("discord-message-", 0).factory());
     private final Object proactiveLock = new Object();
@@ -88,6 +93,38 @@ public class DiscordService {
             CustomizationStore customizationStore,
             VoiceMessageConverter voiceMessageConverter
     ) {
+        this(token, conversationChannelId, activityChannelId, userId, proactiveCooldown, activityGate, workflow,
+                voiceService, customizationStore, voiceMessageConverter, Math::random);
+    }
+
+    /**
+     * Creates the optional Discord integration with an injectable random source for modality selection.
+     *
+     * @param token Discord bot token; blank disables the integration
+     * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
+     * @param activityChannelId channel for heartbeat activity reports and explicitly requested messages
+     * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
+     * @param proactiveCooldown minimum interval between proactive heartbeat messages
+     * @param activityGate current AI activity state
+     * @param workflow shared conversation content workflow
+     * @param voiceService generates voice notes using the selected voice
+     * @param customizationStore loads the persisted voice selection and proactive messaging opt-in
+     * @param voiceMessageConverter converts TTS audio and derives Discord metadata
+     * @param modalityRandom supplies uniform samples from zero inclusive to one exclusive
+     */
+    public DiscordService(
+            String token,
+            String conversationChannelId,
+            String activityChannelId,
+            String userId,
+            Duration proactiveCooldown,
+            AiActivityGate activityGate,
+            ConversationContentWorkflow workflow,
+            VoiceService voiceService,
+            CustomizationStore customizationStore,
+            VoiceMessageConverter voiceMessageConverter,
+            DoubleSupplier modalityRandom
+    ) {
         this.token = token == null ? "" : token;
         this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
         this.activityChannelId = activityChannelId == null ? "" : activityChannelId;
@@ -101,6 +138,7 @@ public class DiscordService {
         this.voiceService = voiceService;
         this.customizationStore = customizationStore;
         this.voiceMessageConverter = voiceMessageConverter;
+        this.modalityRandom = java.util.Objects.requireNonNull(modalityRandom, "modalityRandom");
     }
 
     /**
@@ -159,24 +197,24 @@ public class DiscordService {
     }
 
     /**
-     * Reports heartbeat activity separately and sends any user-facing update as text by default.
+     * Reports heartbeat activity separately and randomly selects a user-facing text or voice update by activity context.
      *
-     * <p>Delivery is asynchronous so a Discord outage does not fail or delay heartbeat persistence. Voice notes
-     * require the explicit candidate flag, a successful voice pipeline, and a separate seven-day cadence.</p>
+     * <p>Delivery is asynchronous so a Discord outage does not fail or delay heartbeat persistence. Voice selection
+     * is weighted by the explicit activity context and limited independently to one accepted message every seven days.</p>
      *
      * @param result successful heartbeat response, or {@code NO_PROACTIVE_MESSAGE} when no user-facing note is useful
      */
     public void postHeartbeatActivity(String result) {
-        postHeartbeatActivity(result, false);
+        postHeartbeatActivity(result, HeartbeatActivityContext.INFORMATIONAL);
     }
 
     /**
-     * Reports heartbeat activity and optionally sends a user-facing heartbeat update.
+     * Reports heartbeat activity and randomly selects text or voice for an opted-in user-facing update.
      *
      * @param result successful heartbeat response, or {@code NO_PROACTIVE_MESSAGE} when no user-facing note is useful
-     * @param voiceNoteCandidate true only when the heartbeat explicitly selected this result for voice delivery
+     * @param activityContext whether the heartbeat activity was personal or informational
      */
-    public void postHeartbeatActivity(String result, boolean voiceNoteCandidate) {
+    public void postHeartbeatActivity(String result, HeartbeatActivityContext activityContext) {
         if (result == null || result.isBlank()) {
             return;
         }
@@ -196,6 +234,19 @@ public class DiscordService {
             proactiveDeliveryPending = true;
         }
         String content = "<@" + userId + ">\n" + sanitiseUntrustedMentions(limitMessage(stableMessage, 1_750));
+        boolean voiceSelected;
+        try {
+            voiceSelected = shouldSelectVoiceNote(activityContext);
+        } catch (RuntimeException error) {
+            logger.error("Could not select a proactive Discord message type.", error);
+            finishProactiveDelivery(false, null, false);
+            return;
+        }
+        boolean voiceAvailable = voiceService != null && voiceMessageConverter != null && customizationStore != null;
+        boolean useVoice = voiceSelected && voiceAvailable && isVoiceNoteCadenceAvailable(now);
+        if (voiceSelected && !useVoice) {
+            logger.debug("Selected voice delivery is unavailable or limited; sending this heartbeat as text.");
+        }
         try {
             MessageChannel channel = conversationChannel();
             if (channel == null) {
@@ -203,34 +254,49 @@ public class DiscordService {
                 finishProactiveDelivery(false, null, false);
                 return;
             }
-            if (voiceNoteCandidate && voiceService != null && voiceMessageConverter != null
-                    && customizationStore != null && isVoiceNoteCadenceAvailable(now)) {
+            if (useVoice) {
+                MessageCreateData voicePayload;
                 try {
                     String selectedVoice = customizationStore.load().voice();
                     VoiceService.AudioPayload generated = voiceService.synthesize(
                             limitMessage(stableMessage, 1_750), selectedVoice);
                     VoiceMessageConverter.VoiceMessageAudio converted =
                             voiceMessageConverter.convert(generated.bytes());
-                    MessageCreateData voicePayload = voiceMessagePayload(content, converted);
+                    voicePayload = voiceMessagePayload(content, converted);
+                } catch (IOException | RuntimeException error) {
+                    logger.warn("Discord voice delivery is unavailable; sending this heartbeat as text.", error);
+                    sendProactiveText(channel, content, stableMessage);
+                    return;
+                }
+                try {
                     channel.sendMessage(voicePayload).queue(
                             ignored -> finishProactiveDelivery(true, stableMessage, true),
                             error -> {
-                                logger.error("Could not post a Discord voice note; trying text instead.", error);
-                                sendProactiveText(channel, content, stableMessage);
+                                logger.error("Discord did not confirm the voice message; not retrying as text.", error);
+                                finishProactiveDelivery(false, null, false);
                             });
                     return;
-                } catch (IOException | RuntimeException error) {
-                    logger.warn("Discord voice delivery is unavailable; falling back to text.", error);
+                } catch (RuntimeException error) {
+                    logger.error("Could not queue the Discord voice message; not retrying as text.", error);
+                    finishProactiveDelivery(false, null, false);
+                    return;
                 }
-            } else if (voiceNoteCandidate && voiceService != null && voiceMessageConverter != null
-                    && customizationStore != null) {
-                logger.debug("Skipping a Discord voice note because its seven-day cadence has not elapsed.");
             }
             sendProactiveText(channel, content, stableMessage);
         } catch (RuntimeException error) {
             logger.error("Could not queue a proactive Discord message.", error);
             finishProactiveDelivery(false, null, false);
         }
+    }
+
+    private boolean shouldSelectVoiceNote(HeartbeatActivityContext activityContext) {
+        double probability = activityContext == HeartbeatActivityContext.PERSONAL
+                ? PERSONAL_VOICE_PROBABILITY : INFORMATIONAL_VOICE_PROBABILITY;
+        double sample = modalityRandom.getAsDouble();
+        if (!Double.isFinite(sample) || sample < 0 || sample >= 1) {
+            throw new IllegalStateException("Discord modality random source must return a value in [0, 1).");
+        }
+        return sample < probability;
     }
 
     private void postActivityReport(String result) {
