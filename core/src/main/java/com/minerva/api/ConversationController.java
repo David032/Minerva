@@ -18,6 +18,8 @@ import com.minerva.devices.BraincraftHat;
 import com.minerva.advisors.BraincraftHatAdvisor;
 import com.minerva.skills.SkillImportService;
 import com.minerva.utils.FileManager;
+import com.minerva.voice.VoiceService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.chat.client.ChatClient;
@@ -31,7 +33,6 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
@@ -62,6 +63,7 @@ public class ConversationController {
             JournivTools journivTools,
             CustomizationTools customizationTools,
             DiscordMessageTools discordMessageTools,
+            VoiceService voiceService,
             ConversationContentWorkflow contentWorkflow,
             @Value("${minerva.tool-search.enabled:false}") boolean toolSearchEnabled
     ) throws IOException {
@@ -69,14 +71,14 @@ public class ConversationController {
                 ai, sessionService, skillImportService, dateTimeTools, bme280Tools,
                 new BraincraftHatAdvisor(braincraftHat, dotstarLedCount), reminderTools, routineTools,
                 rssTools, mediaLibraryTools, personalityService, activityGate, journivService, journivTools,
-                customizationTools, discordMessageTools,
+                customizationTools, discordMessageTools, voiceService,
                 toolSearchEnabled
         );
         fileManager = FileManager.getInstance();
         this.contentWorkflow = contentWorkflow;
         conversation = new ConversationOperations() {
             @Override
-            public File audioProcessing(String pathToFile) throws IOException {
+            public VoiceService.AudioPayload audioProcessing(String pathToFile) throws IOException {
                 return ConversationManager.audioProcessing(pathToFile);
             }
         };
@@ -129,14 +131,24 @@ public class ConversationController {
         return exception.getMessage();
     }
 
+    /**
+     * Processes uploaded speech and returns the selected voice's audio as an audio response.
+     *
+     * @param audio input audio to transcribe and answer
+     * @return generated audio bytes with the media type returned by SimpleVoice
+     * @throws IOException if the upload cannot be stored or the response cannot be read
+     */
     @PostMapping("/audio")
-    File audio(@RequestParam MultipartFile audio) throws IOException {
-        var uploadPath = fileManager.UploadFile(audio.getOriginalFilename(),audio);
-        return conversation.audioProcessing(uploadPath.toString());
+    ResponseEntity<byte[]> audio(@RequestParam MultipartFile audio) throws IOException {
+        var uploadPath = fileManager.UploadFile(audio.getOriginalFilename(), audio);
+        VoiceService.AudioPayload response = conversation.audioProcessing(uploadPath.toString());
+        return ResponseEntity.ok()
+                .contentType(response.contentType())
+                .body(response.bytes());
     }
 
     interface ConversationOperations {
-        File audioProcessing(String pathToFile) throws IOException;
+        VoiceService.AudioPayload audioProcessing(String pathToFile) throws IOException;
     }
 
 }

@@ -22,6 +22,7 @@ import com.minerva.core.personality.CustomizationStore;
 import com.minerva.core.personality.CustomizationTools;
 import com.minerva.utils.Directory;
 import com.minerva.utils.FileManager;
+import com.minerva.voice.VoiceService;
 import net.dv8tion.jda.api.JDABuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,12 +44,8 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.*;
-import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
@@ -69,7 +66,7 @@ public class ConversationManager {
     private static Advisor[] heartbeatAdvisors;
     private static Object[] activeTools;
     private static String activeSystemPrompt;
-    private static RestClient voiceClient;
+    private static VoiceService voiceService;
     private static AiActivityGate activityGate;
     private static JournivService journivService;
     private static final String HEARTBEAT_SESSION_PREFIX = "minerva-heartbeat-";
@@ -78,7 +75,10 @@ public class ConversationManager {
     private static final String HEARTBEAT_SYSTEM_PROMPT = """
             You are performing Minerva's scheduled idle heartbeat. Follow the local operator's
             heartbeat instructions, using available tools when they are needed. If no action is
-            needed, say so briefly. Do not claim to have completed actions that you did not complete.
+            needed, do not send a routine status update. If there is no concise, relevant,
+            user-facing update worth sharing, return exactly NO_PROACTIVE_MESSAGE. Otherwise write
+            a concise, relevant note addressed to the configured user; do not report internal
+            heartbeat machinery. Do not claim to have completed actions that you did not complete.
             Only call a tool that is present in the current tool list. When tool search is enabled,
             invoke only tools returned by a successful search; if a tool is unavailable, choose another
             activity instead of guessing its name or claiming success.
@@ -90,9 +90,7 @@ public class ConversationManager {
     /// <summary>
     /// Initializes a new instance of the ConversationManager class.
     /// </summary>
-    private ConversationManager()
-    {
-        voiceClient = RestClient.builder().baseUrl(System.getenv().getOrDefault("VOICE_SERVICE_URL", "http://localhost:8000")).build();
+    private ConversationManager() {
     }
 
     /// <summary>
@@ -112,6 +110,7 @@ public class ConversationManager {
     /// @param activityGate gate shared by foreground requests and the heartbeat.
     /// @param journivService activity recorder for the optional Journiv integration.
     /// @param journivTools read-only journal tools.
+    /// @param voiceService transcribes audio and synthesises replies with the selected voice.
     /// @param toolSearchEnabled whether to progressively discover tools.
     /// @throws IOException If an I/O error occurs while reading the prompt files.
     public static synchronized void Initialize(
@@ -131,10 +130,12 @@ public class ConversationManager {
             JournivTools journivTools,
             CustomizationTools customizationTools,
             DiscordMessageTools discordMessageTools,
+            VoiceService voiceService,
             boolean toolSearchEnabled
     ) throws IOException {
         ConversationManager.activityGate = activityGate;
         ConversationManager.journivService = journivService;
+        ConversationManager.voiceService = voiceService;
         baseChatClientBuilder = builder.clone();
         var pathToMemories = FileManager.getInstance().getDirectoryPath(Directory.MEMORIES);
         SessionMemoryAdvisor sessionMemoryAdvisor = SessionMemoryAdvisor.builder(sessionService)
@@ -451,43 +452,23 @@ public class ConversationManager {
     /// Processes an audio file by converting it to text, generating a response, and converting the response back to audio.
     /// </summary>
     /// @param pathToFile The path to the audio file to process.
-    /// @return The processed audio file.
+    /// @return generated audio and its media type.
     /// @throws IOException If an I/O error occurs during file processing.
-    public static File audioProcessing(String pathToFile) throws IOException {
+    public static VoiceService.AudioPayload audioProcessing(String pathToFile) throws IOException {
         try (var ignored = activityGate.tryBeginConversation().orElseThrow(AiBusyException::new)) {
-            //Convert audio file to text
-            MultiValueMap<String, File> body = new LinkedMultiValueMap<>();
-            var pathToResource = new FileUrlResource(pathToFile);
-            body.add("file", pathToResource.getFile());
-            var convertedText = voiceClient.post().uri("/speech").body(body).retrieve().body(String.class);
-            String response;
-            //Process the text
-            if (convertedText != null) {
-                response = aiChatClient.prompt()
-                        .system(system -> system.text(currentPrompt()))
-                        .user(u -> u.text(convertedText))
-                        .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, "session-abc"))
-                        .call()
-                        .content();
-
-            } else {
-                response = "No input provided";
+            String convertedText = voiceService.transcribe(java.nio.file.Path.of(pathToFile));
+            String response = aiChatClient.prompt()
+                    .system(system -> system.text(currentPrompt()))
+                    .user(u -> u.text(convertedText))
+                    .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, "session-abc"))
+                    .call()
+                    .content();
+            if (response == null || response.isBlank()) {
+                throw new IllegalStateException("Minerva could not produce an audio response.");
             }
-            //Convert the response back to audio
-            var responseAudio = voiceClient
-                    .post()
-                    .uri("/speech?text={textToConvert}", response)
-                    .retrieve()
-                    .body(MultipartFile.class);
-
-            assert responseAudio != null;
-            var pathToAudio = FileManager.getInstance().UploadFile(responseAudio.getOriginalFilename(), responseAudio);
-            //Return the audio
-            File result = FileManager.getInstance().GetFile(pathToAudio);
-            if (convertedText != null) {
-                journivService.record("audio", convertedText, response);
-            }
-            return result;
+            VoiceService.AudioPayload responseAudio = voiceService.synthesize(response);
+            journivService.record("audio", convertedText, response);
+            return responseAudio;
         }
     }
 

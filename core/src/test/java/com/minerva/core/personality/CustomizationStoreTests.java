@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,16 +25,43 @@ class CustomizationStoreTests {
         store.saveBiography("A thoughtful assistant.", "source-hash");
 
         var saved = store.saveSettings("ocean", "wide", "serif", "formal");
+        var withVoice = store.saveSettings("ocean", "wide", "serif", "formal", "en_uk_voice");
         var reset = store.resetSettings();
 
         assertEquals("ocean", saved.palette());
         assertEquals("wide", saved.layout());
         assertEquals("serif", saved.typography());
         assertEquals("formal", saved.speakingStyle());
+        assertEquals("en_uk_voice", withVoice.voice());
         assertEquals("forest", reset.palette());
         assertEquals("comfortable", reset.layout());
+        assertEquals(CustomizationStore.DEFAULT_VOICE, reset.voice());
         assertEquals("A thoughtful assistant.", reset.biography());
         assertEquals("source-hash", reset.biographySourceDigest());
+    }
+
+    @Test
+    void keepsSelectedVoiceWhenOtherSettingsChangeAndLoadsOldFilesWithDefaultVoice() throws IOException {
+        Path path = temporaryDirectory.resolve("customization.json");
+        CustomizationStore store = new CustomizationStore(path);
+        store.saveSettings("forest", "comfortable", "system", "warm", "en_uk_voice");
+        store.saveSettings("ocean", "wide", "serif", "formal");
+
+        assertEquals("en_uk_voice", new CustomizationStore(path).load().voice());
+        Files.writeString(path, """
+                {"palette":"forest","layout":"comfortable","typography":"system","speakingStyle":"warm",
+                 "biography":"","biographySourceDigest":""}
+                """);
+        assertEquals(CustomizationStore.DEFAULT_VOICE, new CustomizationStore(path).load().voice());
+    }
+
+    @Test
+    void rejectsUnsafeVoiceIdentifiers() throws IOException {
+        CustomizationStore store = new CustomizationStore(temporaryDirectory.resolve("customization.json"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> store.saveSettings("forest", "comfortable", "system", "warm", "voice&other"));
+        assertEquals(CustomizationStore.DEFAULT_VOICE, store.load().voice());
     }
 
     @Test

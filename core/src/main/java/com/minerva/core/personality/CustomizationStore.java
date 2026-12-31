@@ -26,6 +26,8 @@ public class CustomizationStore {
     private static final Set<String> LAYOUTS = Set.of("compact", "comfortable", "wide");
     private static final Set<String> TYPOGRAPHIES = Set.of("system", "serif", "mono");
     private static final Set<String> SPEAKING_STYLES = Set.of("warm", "direct", "playful", "formal");
+    /** SimpleVoice's default voice when no prior voice preference is saved. */
+    public static final String DEFAULT_VOICE = "zipvoice_new_zealand_female";
     private static final int MAX_BIOGRAPHY_LENGTH = 2_000;
     private final Path path;
 
@@ -90,6 +92,35 @@ public class CustomizationStore {
                 choice(layout, LAYOUTS, "layout"),
                 choice(typography, TYPOGRAPHIES, "typography"),
                 choice(speakingStyle, SPEAKING_STYLES, "speaking style"),
+                current.voice(),
+                current.biography(),
+                current.biographySourceDigest());
+        write(updated);
+        return updated;
+    }
+
+    /**
+     * Saves validated visual, speaking-style, and voice preferences.
+     *
+     * @param palette supported colour palette
+     * @param layout supported content layout
+     * @param typography supported typeface
+     * @param speakingStyle supported speaking style
+     * @param voice supported voice identifier from the voice service
+     * @return the saved preferences
+     * @throws IllegalArgumentException if a setting is not supported
+     * @throws IOException if saved preferences cannot be read or written
+     */
+    public synchronized Preferences saveSettings(
+            String palette, String layout, String typography, String speakingStyle, String voice
+    ) throws IOException {
+        Preferences current = load();
+        Preferences updated = new Preferences(
+                choice(palette, PALETTES, "colour palette"),
+                choice(layout, LAYOUTS, "layout"),
+                choice(typography, TYPOGRAPHIES, "typography"),
+                choice(speakingStyle, SPEAKING_STYLES, "speaking style"),
+                voiceChoice(voice),
                 current.biography(),
                 current.biographySourceDigest());
         write(updated);
@@ -112,7 +143,7 @@ public class CustomizationStore {
         }
         Preferences current = load();
         Preferences updated = new Preferences(
-                current.palette(), current.layout(), current.typography(), current.speakingStyle(),
+                current.palette(), current.layout(), current.typography(), current.speakingStyle(), current.voice(),
                 biography.trim(), sourceDigest);
         write(updated);
         return updated;
@@ -128,7 +159,7 @@ public class CustomizationStore {
         Preferences current = load();
         Preferences defaults = Preferences.defaults();
         Preferences updated = new Preferences(defaults.palette(), defaults.layout(), defaults.typography(),
-                defaults.speakingStyle(), current.biography(), current.biographySourceDigest());
+                defaults.speakingStyle(), defaults.voice(), current.biography(), current.biographySourceDigest());
         write(updated);
         return updated;
     }
@@ -147,7 +178,7 @@ public class CustomizationStore {
                 + "<preferred_speaking_style>" + style + "</preferred_speaking_style>\n\n"
                 + "# Self-customisation\n"
                 + "When durable personality and interest signals clearly support a change, you may use the "
-                + "customisation tool to update Minerva's supported appearance or speaking-style settings. "
+                + "customisation tool to update Minerva's supported appearance, speaking style, or voice. "
                 + "Mention meaningful changes to the user; never claim an update unless the tool succeeds.";
     }
 
@@ -163,6 +194,7 @@ public class CustomizationStore {
                     choice(preferences.layout(), LAYOUTS, "layout"),
                     choice(preferences.typography(), TYPOGRAPHIES, "typography"),
                     choice(preferences.speakingStyle(), SPEAKING_STYLES, "speaking style"),
+                    preferences.voice() == null ? DEFAULT_VOICE : voiceChoice(preferences.voice()),
                     biography, digest);
         } catch (IllegalArgumentException e) {
             throw new IOException("Saved customization preferences are invalid.", e);
@@ -173,6 +205,14 @@ public class CustomizationStore {
         String normalised = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
         if (!allowed.contains(normalised)) {
             throw new IllegalArgumentException("Unsupported " + label + ".");
+        }
+        return normalised;
+    }
+
+    private static String voiceChoice(String value) {
+        String normalised = value == null ? "" : value.trim();
+        if (!normalised.matches("[A-Za-z0-9_-]{1,128}")) {
+            throw new IllegalArgumentException("Unsupported voice identifier.");
         }
         return normalised;
     }
@@ -199,6 +239,7 @@ public class CustomizationStore {
      * @param layout validated content layout
      * @param typography validated typeface
      * @param speakingStyle validated conversation tone
+     * @param voice selected voice service identifier
      * @param biography generated or edited About text
      * @param biographySourceDigest source fingerprint used for automatic refresh
      */
@@ -207,16 +248,34 @@ public class CustomizationStore {
             String layout,
             String typography,
             String speakingStyle,
+            String voice,
             String biography,
             String biographySourceDigest
     ) {
         /**
-         * Returns the default visual and speaking-style settings.
+         * Creates preferences from the earlier persisted schema, applying the default voice.
+         *
+         * @param palette validated colour palette
+         * @param layout validated content layout
+         * @param typography validated typeface
+         * @param speakingStyle validated conversation tone
+         * @param biography generated or edited About text
+         * @param biographySourceDigest source fingerprint used for automatic refresh
+         */
+        public Preferences(
+                String palette, String layout, String typography, String speakingStyle,
+                String biography, String biographySourceDigest
+        ) {
+            this(palette, layout, typography, speakingStyle, DEFAULT_VOICE, biography, biographySourceDigest);
+        }
+
+        /**
+         * Returns the default visual, speaking-style, and voice settings.
          *
          * @return supported default preferences with no biography
          */
         public static Preferences defaults() {
-            return new Preferences("forest", "comfortable", "system", "warm", "", "");
+            return new Preferences("forest", "comfortable", "system", "warm", DEFAULT_VOICE, "", "");
         }
     }
 }
