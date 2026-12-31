@@ -16,6 +16,7 @@ import java.util.Properties;
 import org.springframework.ai.tool.resolution.ToolCallbackResolver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,7 +49,10 @@ class HeartbeatRobustnessTests {
         var result = manager.executeToolCalls(new Prompt("hello", ToolCallingChatOptions.builder().build()), response);
 
         var toolResponse = (ToolResponseMessage) result.conversationHistory().getLast();
-        assertTrue(toolResponse.getResponses().getFirst().responseData().contains("not available"));
+        String responseData = toolResponse.getResponses().getFirst().responseData();
+        assertTrue(responseData.startsWith("Error:"));
+        assertTrue(responseData.contains("not available"));
+        assertFalse(responseData.contains("completed"));
     }
 
     @Test
