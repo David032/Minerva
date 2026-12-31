@@ -2,21 +2,30 @@ package com.minerva.discord;
 
 import com.minerva.core.AiActivityGate;
 import com.minerva.core.ConversationContentWorkflow;
+import com.minerva.core.personality.CustomizationStore;
+import com.minerva.voice.VoiceService;
 import jakarta.annotation.PreDestroy;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import net.dv8tion.jda.api.utils.FileUpload;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
+import okhttp3.MediaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,10 +41,19 @@ public class DiscordService {
     private final String token;
     private final String conversationChannelId;
     private final String activityChannelId;
+    private final String userId;
+    private final long proactiveCooldownMillis;
     private final AiActivityGate activityGate;
     private final ConversationContentWorkflow workflow;
+    private final VoiceService voiceService;
+    private final CustomizationStore customizationStore;
+    private final VoiceMessageConverter voiceMessageConverter;
     private final ExecutorService messageExecutor = Executors.newSingleThreadExecutor(
             Thread.ofVirtual().name("discord-message-", 0).factory());
+    private final Object proactiveLock = new Object();
+    private Instant lastProactiveAt = Instant.MIN;
+    private String lastProactiveMessage;
+    private boolean proactiveDeliveryPending;
     private volatile JDA api;
 
     /**
@@ -44,21 +62,60 @@ public class DiscordService {
      * @param token Discord bot token; blank disables the integration
      * @param conversationChannelId channel allowed to exchange messages and commands with Minerva
      * @param activityChannelId channel for heartbeat results and explicitly requested messages
+     * @param userId numeric Discord ID of the recipient for proactive heartbeat messages
+     * @param proactiveCooldown minimum interval between proactive heartbeat messages
      * @param activityGate current AI activity state
      * @param workflow shared conversation content workflow
+     * @param voiceService generates voice notes using the selected voice
+     * @param customizationStore loads the persisted voice selection
+     * @param voiceMessageConverter converts TTS audio and derives Discord metadata
      */
+    @Autowired
     public DiscordService(
             @Value("${minerva.discord.token:}") String token,
             @Value("${minerva.discord.conversation-channel-id:}") String conversationChannelId,
             @Value("${minerva.discord.activity-channel-id:}") String activityChannelId,
+            @Value("${minerva.discord.user-id:}") String userId,
+            @Value("${minerva.discord.proactive-cooldown:PT6H}") Duration proactiveCooldown,
             AiActivityGate activityGate,
-            ConversationContentWorkflow workflow
+            ConversationContentWorkflow workflow,
+            VoiceService voiceService,
+            CustomizationStore customizationStore,
+            VoiceMessageConverter voiceMessageConverter
     ) {
         this.token = token == null ? "" : token;
         this.conversationChannelId = conversationChannelId == null ? "" : conversationChannelId;
         this.activityChannelId = activityChannelId == null ? "" : activityChannelId;
+        this.userId = userId == null ? "" : userId.trim();
+        if (proactiveCooldown == null || proactiveCooldown.isNegative() || proactiveCooldown.isZero()) {
+            throw new IllegalArgumentException("Discord proactive cooldown must be a positive duration.");
+        }
+        this.proactiveCooldownMillis = proactiveCooldown.toMillis();
         this.activityGate = activityGate;
         this.workflow = workflow;
+        this.voiceService = voiceService;
+        this.customizationStore = customizationStore;
+        this.voiceMessageConverter = voiceMessageConverter;
+    }
+
+    /**
+     * Creates a Discord service without optional voice delivery, primarily for isolated tests.
+     *
+     * @param token Discord bot token
+     * @param conversationChannelId conversation channel ID
+     * @param activityChannelId activity channel ID
+     * @param activityGate current AI activity state
+     * @param workflow shared conversation content workflow
+     */
+    public DiscordService(
+            String token,
+            String conversationChannelId,
+            String activityChannelId,
+            AiActivityGate activityGate,
+            ConversationContentWorkflow workflow
+    ) {
+        this(token, conversationChannelId, activityChannelId, "", Duration.ofHours(6),
+                activityGate, workflow, null, null, null);
     }
 
     /**
@@ -79,6 +136,9 @@ public class DiscordService {
         logger.info("Discord connection started; waiting for Discord readiness.");
         if (activityChannelId.isBlank()) {
             logger.info("Discord heartbeat activity is disabled because no activity channel is configured.");
+        } else if (!isValidDiscordUserId(userId)) {
+            logger.info("Discord proactive heartbeat activity is disabled because DISCORD_USER_ID is not configured "
+                    + "as a numeric Discord user ID.");
         }
     }
 
@@ -93,30 +153,84 @@ public class DiscordService {
     }
 
     /**
-     * Posts a completed heartbeat result to the configured activity channel.
+     * Sends a concise, recipient-mentioning heartbeat update to the configured activity channel.
      *
      * <p>Delivery is asynchronous so a Discord outage does not fail or delay heartbeat persistence.</p>
      *
-     * @param result successful heartbeat response
+     * @param result successful heartbeat response, or {@code NO_PROACTIVE_MESSAGE} when no user-facing note is useful
      */
     public void postHeartbeatActivity(String result) {
-        if (result == null || result.isBlank() || !isActivityMessagingEnabled()) {
+        if (result == null || result.isBlank() || result.trim().equals("NO_PROACTIVE_MESSAGE")
+                || !isProactiveMessagingEnabled()) {
             return;
         }
+        String stableMessage = result.trim();
+        Instant now = Instant.now();
+        synchronized (proactiveLock) {
+            if (proactiveDeliveryPending
+                    || stableMessage.equals(lastProactiveMessage)
+                    || now.isBefore(lastProactiveAt.plusMillis(proactiveCooldownMillis))) {
+                logger.debug("Skipping repeated or cooldown-limited Discord heartbeat activity.");
+                return;
+            }
+            proactiveDeliveryPending = true;
+        }
+        String content = "<@" + userId + ">\n" + sanitiseUntrustedMentions(limitMessage(stableMessage, 1_750));
         try {
             TextChannel channel = activityChannel();
             if (channel == null) {
                 logger.warn("Heartbeat activity could not be posted because the Discord activity channel is unavailable.");
+                finishProactiveDelivery(false, null);
                 return;
             }
-            for (String part : splitMessage("Heartbeat activity:\n" + result)) {
-                channel.sendMessage(messagePayload(part)).queue(
-                        ignored -> { },
-                        error -> logger.error("Could not post heartbeat activity to Discord.", error)
-                );
+            if (voiceService != null && voiceMessageConverter != null && customizationStore != null) {
+                try {
+                    String selectedVoice = customizationStore.load().voice();
+                    VoiceService.AudioPayload generated = voiceService.synthesize(
+                            limitMessage(stableMessage, 1_750), selectedVoice);
+                    VoiceMessageConverter.VoiceMessageAudio converted =
+                            voiceMessageConverter.convert(generated.bytes());
+                    MessageCreateData voicePayload = voiceMessagePayload(content, converted);
+                    channel.sendMessage(voicePayload).queue(
+                            ignored -> finishProactiveDelivery(true, stableMessage),
+                            error -> {
+                                logger.error("Could not post a Discord voice message; trying text instead.", error);
+                                sendProactiveText(channel, content, stableMessage);
+                            });
+                    return;
+                } catch (IOException | RuntimeException error) {
+                    logger.warn("Discord voice delivery is unavailable; falling back to text.", error);
+                }
             }
+            sendProactiveText(channel, content, stableMessage);
         } catch (RuntimeException error) {
             logger.error("Could not queue heartbeat activity to Discord.", error);
+            finishProactiveDelivery(false, null);
+        }
+    }
+
+    private void sendProactiveText(TextChannel channel, String content, String result) {
+        try {
+            channel.sendMessage(proactiveTextPayload(content)).queue(
+                    ignored -> finishProactiveDelivery(true, result),
+                    error -> {
+                        logger.error("Could not post heartbeat activity to Discord.", error);
+                        finishProactiveDelivery(false, null);
+                    });
+        } catch (RuntimeException error) {
+            logger.error("Could not queue heartbeat activity to Discord.", error);
+            finishProactiveDelivery(false, null);
+        }
+    }
+
+    private void finishProactiveDelivery(boolean accepted, String result) {
+        synchronized (proactiveLock) {
+            if (accepted) {
+                lastProactiveAt = Instant.now();
+                lastProactiveMessage = result;
+                logger.info("Discord proactive heartbeat activity accepted by Discord.");
+            }
+            proactiveDeliveryPending = false;
         }
     }
 
@@ -149,6 +263,19 @@ public class DiscordService {
      */
     public boolean isActivityMessagingEnabled() {
         return !token.isBlank() && !activityChannelId.isBlank();
+    }
+
+    /**
+     * Indicates whether heartbeat messages can safely mention the configured user.
+     *
+     * @return {@code true} when Discord, the activity channel, and a numeric user ID are configured
+     */
+    public boolean isProactiveMessagingEnabled() {
+        return isActivityMessagingEnabled() && isValidDiscordUserId(userId);
+    }
+
+    static boolean isValidDiscordUserId(String userId) {
+        return userId != null && userId.matches("[0-9]{17,20}");
     }
 
     private TextChannel activityChannel() {
@@ -187,5 +314,40 @@ public class DiscordService {
                 .addContent(message)
                 .setAllowedMentions(List.of())
                 .build();
+    }
+
+    static MessageCreateData proactiveTextPayload(String message) {
+        return new MessageCreateBuilder()
+                .addContent(message)
+                .setAllowedMentions(List.of(Message.MentionType.USER))
+                .build();
+    }
+
+    static MessageCreateData voiceMessagePayload(
+            String message, VoiceMessageConverter.VoiceMessageAudio audio
+    ) {
+        FileUpload upload = FileUpload.fromData(audio.oggOpus(), "minerva.ogg")
+                .asVoiceMessage(MediaType.get("audio/ogg"), audio.waveform(), audio.durationSeconds());
+        return new MessageCreateBuilder()
+                .addContent(message)
+                .addFiles(List.of(upload))
+                .setVoiceMessage(true)
+                .setAllowedMentions(List.of(Message.MentionType.USER))
+                .build();
+    }
+
+    private static String sanitiseUntrustedMentions(String message) {
+        return message.replace("@", "@\u200B");
+    }
+
+    private static String limitMessage(String message, int maximumLength) {
+        if (message.length() <= maximumLength) {
+            return message;
+        }
+        int end = maximumLength;
+        if (Character.isHighSurrogate(message.charAt(end - 1))) {
+            end--;
+        }
+        return message.substring(0, end).trim();
     }
 }

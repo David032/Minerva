@@ -61,6 +61,11 @@
                 <option value="playful" th:selected="${customization.speakingStyle == 'playful'}">Playful</option>
                 <option value="formal" th:selected="${customization.speakingStyle == 'formal'}">Formal</option>
             </select>
+            <label for="voice">Voice</label>
+            <select id="voice" name="voice" th:attr="data-selected-voice=${customization.voice}">
+                <option th:value="${customization.voice}" th:text="${customization.voice}" selected></option>
+            </select>
+            <p class="hint" id="voice-status" role="status">Loading available voices…</p>
             <div class="actions">
                 <button type="submit">Save settings</button>
                 <button class="secondary" type="submit" formaction="/personality/customization/reset">Reset settings</button>

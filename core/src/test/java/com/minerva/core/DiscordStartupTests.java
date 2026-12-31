@@ -2,6 +2,9 @@ package com.minerva.core;
 
 import com.minerva.discord.DiscordListener;
 import com.minerva.discord.DiscordService;
+import com.minerva.discord.VoiceMessageConverter;
+import com.minerva.core.personality.CustomizationStore;
+import com.minerva.voice.VoiceService;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
@@ -11,6 +14,7 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
+import java.time.Duration;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +82,13 @@ class DiscordStartupTests {
     }
 
     @Test
+    void requiresAValidRecipientForProactiveMessages() {
+        assertFalse(proactiveService("").isProactiveMessagingEnabled());
+        assertFalse(proactiveService("user-name").isProactiveMessagingEnabled());
+        assertTrue(proactiveService("12345678901234567").isProactiveMessagingEnabled());
+    }
+
+    @Test
     void postsHeartbeatToTheConfiguredActivityChannel() {
         var builder = mock(JDABuilder.class);
         var api = mock(JDA.class);
@@ -90,14 +101,18 @@ class DiscordStartupTests {
         when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
         try (var builders = mockStatic(JDABuilder.class)) {
             builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
-            var service = new DiscordService("test-token", "456", "123", new AiActivityGate(), mock(ConversationContentWorkflow.class));
+            var service = proactiveService("12345678901234567");
             service.start();
 
             service.postHeartbeatActivity("Checked the status");
 
             verify(channel).sendMessage(argThat((MessageCreateData data) ->
-                    data.getContent().equals("Heartbeat activity:\nChecked the status") && data.getAllowedMentions().isEmpty()));
+                    data.getContent().equals("<@12345678901234567>\nChecked the status")
+                            && data.getAllowedMentions().contains(net.dv8tion.jda.api.entities.Message.MentionType.USER)));
             verify(action).queue(any(), any());
+            service.postHeartbeatActivity("Checked the status");
+            org.mockito.Mockito.verify(channel, org.mockito.Mockito.times(1))
+                    .sendMessage(any(MessageCreateData.class));
         }
     }
 
@@ -111,11 +126,53 @@ class DiscordStartupTests {
         when(api.getTextChannelById("invalid")).thenThrow(new IllegalArgumentException("Invalid channel ID"));
         try (var builders = mockStatic(JDABuilder.class)) {
             builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
-            var service = new DiscordService("test-token", "456", "invalid", new AiActivityGate(), mock(ConversationContentWorkflow.class));
+            var service = new DiscordService("test-token", "456", "invalid", "12345678901234567",
+                    Duration.ofHours(6), new AiActivityGate(), mock(ConversationContentWorkflow.class),
+                    null, null, null);
             service.start();
 
             assertDoesNotThrow(() -> service.postHeartbeatActivity("Checked the status"));
         }
+    }
+
+    @Test
+    void fallsBackToMentionedTextWhenVoiceSynthesisIsUnavailable() throws Exception {
+        var builder = mock(JDABuilder.class);
+        var api = mock(JDA.class);
+        var channel = mock(TextChannel.class);
+        var action = mock(MessageCreateAction.class);
+        var voiceService = mock(VoiceService.class);
+        var customizationStore = mock(CustomizationStore.class);
+        var converter = mock(VoiceMessageConverter.class);
+        when(builder.enableIntents(GatewayIntent.MESSAGE_CONTENT)).thenReturn(builder);
+        when(builder.addEventListeners(any(DiscordListener.class))).thenReturn(builder);
+        when(builder.build()).thenReturn(api);
+        when(api.getTextChannelById("123")).thenReturn(channel);
+        when(channel.sendMessage(any(MessageCreateData.class))).thenReturn(action);
+        when(customizationStore.load()).thenReturn(CustomizationStore.Preferences.defaults());
+        when(voiceService.synthesize("A garden update.", CustomizationStore.DEFAULT_VOICE))
+                .thenThrow(new IllegalStateException("SimpleVoice is unavailable."));
+
+        try (var builders = mockStatic(JDABuilder.class)) {
+            builders.when(() -> JDABuilder.createDefault("test-token")).thenReturn(builder);
+            var service = new DiscordService("test-token", "456", "123", "12345678901234567",
+                    Duration.ofHours(6), new AiActivityGate(), mock(ConversationContentWorkflow.class),
+                    voiceService, customizationStore, converter);
+            service.start();
+
+            service.postHeartbeatActivity("A garden update.");
+
+            verify(channel).sendMessage(argThat((MessageCreateData data) ->
+                    !data.isVoiceMessage()
+                            && data.getContent().equals("<@12345678901234567>\nA garden update.")));
+            verify(action).queue(any(), any());
+            org.mockito.Mockito.verifyNoInteractions(converter);
+        }
+    }
+
+    private static DiscordService proactiveService(String userId) {
+        return new DiscordService("test-token", "456", "123", userId, Duration.ofHours(6),
+                new AiActivityGate(), mock(ConversationContentWorkflow.class), null, null, null);
     }
 
     @Test
