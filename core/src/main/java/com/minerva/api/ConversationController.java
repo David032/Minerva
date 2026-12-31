@@ -9,6 +9,8 @@ import com.minerva.core.routines.RoutineTools;
 import com.minerva.core.journiv.JournivService;
 import com.minerva.core.journiv.JournivTools;
 import com.minerva.core.personality.CustomizationTools;
+import com.minerva.core.generation.GenerationSettingsStore;
+import com.minerva.core.generation.GenerationSettingsTools;
 import com.minerva.api.personality.MediaPersonalityService;
 import com.minerva.api.library.MediaLibraryTools;
 import com.minerva.tools.DateTimeTools;
@@ -62,6 +64,8 @@ public class ConversationController {
             JournivService journivService,
             JournivTools journivTools,
             CustomizationTools customizationTools,
+            GenerationSettingsStore generationSettingsStore,
+            GenerationSettingsTools generationSettingsTools,
             DiscordMessageTools discordMessageTools,
             VoiceService voiceService,
             ConversationContentWorkflow contentWorkflow,
@@ -71,7 +75,8 @@ public class ConversationController {
                 ai, sessionService, skillImportService, dateTimeTools, bme280Tools,
                 new BraincraftHatAdvisor(braincraftHat, dotstarLedCount), reminderTools, routineTools,
                 rssTools, mediaLibraryTools, personalityService, activityGate, journivService, journivTools,
-                customizationTools, discordMessageTools, voiceService,
+                customizationTools, generationSettingsStore, generationSettingsTools,
+                discordMessageTools, voiceService,
                 toolSearchEnabled
         );
         fileManager = FileManager.getInstance();

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5f2">
+    <title>Generation settings | Minerva</title>
+    <link rel="stylesheet" href="/personality.css">
+    <script src="/generation-settings.js" defer></script>
+</head>
+<body>
+<main class="page">
+    <header class="header">
+        <div>
+            <p class="eyebrow">MINERVA · GENERATION</p>
+            <h1>Generation settings</h1>
+            <p class="intro">Adjust how much variety Minerva allows when choosing tokens for a response.</p>
+        </div>
+        <nav class="header-links">
+            <a href="/">Back to chat</a>
+        </nav>
+    </header>
+
+    <section class="card">
+        <h2>Ollama sampling</h2>
+        <p class="hint">Lower values narrow token choices and may make responses more focused; higher values permit more variety and unpredictability. These are tendencies, not guarantees. Changes apply to future foreground and heartbeat responses.</p>
+        <form id="generation-settings-form"
+              th:attr="data-default-top-k=${defaultTopK},data-default-top-p=${defaultTopP}">
+            <label for="generation-top-k">Top-k</label>
+            <input id="generation-top-k" name="topK" type="number" min="1" max="1000" step="1"
+                   required th:value="${settings.topK}">
+            <p class="hint">Candidate token limit, from 1 to 1,000.</p>
+
+            <label for="generation-top-p">Top-p</label>
+            <input id="generation-top-p" name="topP" type="number" min="0" max="1" step="0.01"
+                   required th:value="${settings.topP}">
+            <p class="hint">Nucleus sampling threshold, from 0 to 1.</p>
+
+            <div class="actions">
+                <button id="generation-settings-reset" class="secondary" type="button">Reset to Ollama defaults</button>
+            </div>
+        </form>
+        <p id="generation-settings-status" class="notice" role="status" aria-live="polite"></p>
+    </section>
+</main>
+</body>
+</html>

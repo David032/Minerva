@@ -22,6 +22,12 @@ Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`; the same value is pas
 | `VOICE_SERVICE_URL` | SimpleVoice base URL used for English voice choices, transcription, and speech synthesis. |
 | `JOURNIV_URL`, `JOURNIV_EMAIL`, `JOURNIV_PASSWORD` | Optional Journiv connection settings. |
 
+## Generation settings
+
+The `/generation-settings` page and `GET /api/generation-settings` expose the current Ollama sampling values. Send a `PATCH /api/generation-settings` JSON object with `topK` (integer from 1 to 1,000), `topP` (number from 0 to 1), or both to update them immediately. Omitted values remain unchanged. The defaults are top-k `80` and top-p `0.95`; values are stored in `memories/generation-settings.json` under `MINERVA_DATA_DIR` (or `~/MinervaOS`).
+
+Minerva reads the saved values for each new model request, including foreground and heartbeat responses, so changes do not require a restart. The assistant may also adjust either value with its generation-settings tool. Lower values narrow token choices and may make responses more focused, while higher values permit more variety and unpredictability; these are tendencies, not guarantees. Users can change or reset either value on the generation settings page.
+
 ## Optional integrations
 
 ### Adafruit IO

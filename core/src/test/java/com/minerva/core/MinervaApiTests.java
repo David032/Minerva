@@ -87,6 +87,7 @@ public class MinervaApiTests {
                     Assertions.assertTrue(body.contains("id=\"message-form\""));
                     Assertions.assertTrue(body.contains("id=\"message-input\""));
                     Assertions.assertTrue(body.contains("href=\"/personality\""));
+                    Assertions.assertTrue(body.contains("href=\"/generation-settings\""));
                     Assertions.assertTrue(body.contains("/about"));
                     Assertions.assertTrue(body.contains("/chat.css"));
                     Assertions.assertTrue(body.contains("/chat.js"));
@@ -110,6 +111,33 @@ public class MinervaApiTests {
                     assert body != null;
                     Assertions.assertTrue(body.contains(".message.user"));
                 });
+    }
+
+    @Test
+    void generationSettingsPageAndApiAreServed() {
+        restTestClient.get().uri("/generation-settings")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> {
+                    assert body != null;
+                    Assertions.assertTrue(body.contains("generation-top-k"));
+                    Assertions.assertTrue(body.contains("generation-top-p"));
+                    Assertions.assertTrue(body.contains("Reset to Ollama defaults"));
+                });
+
+        restTestClient.get().uri("/api/generation-settings")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.topK").isNumber()
+                .jsonPath("$.topP").isNumber();
+
+        restTestClient.get().uri("/generation-settings.js")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> Assertions.assertTrue(body.contains("PATCH")));
     }
 
     @Test
