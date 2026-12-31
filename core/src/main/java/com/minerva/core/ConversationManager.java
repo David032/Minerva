@@ -79,8 +79,11 @@ public class ConversationManager {
             user-facing update worth sharing, return exactly NO_PROACTIVE_MESSAGE. Otherwise write
             a concise, relevant note addressed to the configured user; do not report internal
             heartbeat machinery. Do not claim to have completed actions that you did not complete.
+            Only call a tool that is present in the current tool list. When tool search is enabled,
+            invoke only tools returned by a successful search; if a tool is unavailable, choose another
+            activity instead of guessing its name or claiming success.
             Only report an action as done when its tool result confirms it (for example a media library
-            submission with accepted=true). Never invent URLs; use only URLs returned by tools.
+            submission with accepted=true).
             """;
     static final Logger logger = LoggerFactory.getLogger(ConversationManager.class);
 
@@ -226,6 +229,7 @@ public class ConversationManager {
                         && advisor.getOrder() > ToolCallingAdvisor.DEFAULT_ORDER);
         var toolSearch = ToolSearchToolCallingAdvisor.builder()
                 .toolIndex(new LuceneToolIndex())
+                .maxResults(10)
                 .sessionIdKeyName(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY)
                 .conversationHistoryEnabled(!downstreamMemory)
                 .build();
